@@ -116,6 +116,7 @@ site_header();
       <?php foreach ($messages as $m): ?>
       <?php $mMine = (int) $m['sender_id'] === $uid; $mDel = !empty($m['deleted_at'] ?? null); ?>
       <div class="bubble <?= $mMine ? 'me' : 'them' ?><?= $mDel ? ' deleted' : '' ?>" data-mid="<?= (int) $m['id'] ?>">
+        <input type="checkbox" class="selcheck" tabindex="-1" aria-label="Select message">
         <div class="msgmenu"><button type="button" class="msg-op" aria-label="Message options" title="Options">⋮</button>
           <div class="msgops" hidden>
             <button type="button" data-sel-msg>✓ Select</button>
@@ -262,7 +263,8 @@ site_header();
     return '<span class="tick" title="delivered">✓✓</span>';
   }
   function menuHtml(){
-    return '<div class="msgmenu"><button type="button" class="msg-op" aria-label="Message options" title="Options">⋮</button>'
+    return '<input type="checkbox" class="selcheck" tabindex="-1" aria-label="Select message">'
+      +'<div class="msgmenu"><button type="button" class="msg-op" aria-label="Message options" title="Options">⋮</button>'
       +'<div class="msgops" hidden>'
       +'<button type="button" data-sel-msg>✓ Select</button>'
       +'</div></div>';
@@ -394,7 +396,9 @@ site_header();
     selBar.hidden=!on;
     if(threadEl)threadEl.classList.toggle('selmode',on);
     box.querySelectorAll('.bubble').forEach(function(b){
-      b.classList.toggle('sel',!!selSet[b.dataset.mid]);
+      var on=!!selSet[b.dataset.mid];
+      b.classList.toggle('sel',on);
+      var c=b.querySelector('.selcheck');if(c)c.checked=on;
     });
     selCount.textContent=ids.length+' selected';
     var editable=false;
@@ -449,6 +453,13 @@ site_header();
       ev.target.closest('.msgops').hidden=true;
       if(bub){selSet={};selSet[bub.dataset.mid]=1;updateSel();}
       return;
+    }
+    // hover checkbox → fastest path into selection (also toggles in selmode)
+    var chk=ev.target.closest('.selcheck');
+    if(chk){
+      var cb=ev.target.closest('.bubble');if(!cb)return;
+      if(selSet[cb.dataset.mid])delete selSet[cb.dataset.mid];else selSet[cb.dataset.mid]=1;
+      updateSel();return;
     }
     // in selection mode a plain click on the bubble toggles it — ignore
     // clicks that land on media, links, buttons or the ⋮ itself

@@ -369,6 +369,9 @@ main{margin-top:0;margin-bottom:0;min-width:0;width:100%;flex:1}
 .bubble.sel{box-shadow:0 0 0 2px var(--accent)}
 .bubble.sel .msgmenu{opacity:0!important;pointer-events:none}
 .thread.selmode .msgs .bubble{cursor:pointer}
+.selcheck{position:absolute;left:-15px;top:50%;transform:translateY(-50%);width:14px;height:14px;margin:0;accent-color:var(--accent);opacity:0;transition:opacity var(--dur-fast);cursor:pointer}
+.bubble:hover .selcheck,.thread.selmode .selcheck{opacity:1}
+@media(pointer:coarse){.selcheck{opacity:.45}}
 #deldlg .actions{justify-content:flex-start;flex-wrap:wrap}
 .attach-prev{display:inline-flex;align-items:center;max-width:220px}
 .attach-prev-a{height:34px;width:210px;max-width:100%}
