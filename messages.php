@@ -106,22 +106,25 @@ site_header();
         <button class="btn-mini" type="submit" title="Block">🚫</button></form>
       <a class="btn-mini" href="user.php?id=<?= (int) $other['id'] ?>">Profile</a>
     </div>
+    <div class="selbar" id="selbar" hidden>
+      <button type="button" class="icon-btn" id="selcancel" aria-label="Cancel selection">✕</button>
+      <b id="selcount">0 selected</b>
+      <button type="button" class="icon-btn" id="seledit" hidden title="Edit">✏️</button>
+      <button type="button" class="icon-btn" id="seldel" title="Delete">🗑</button>
+    </div>
     <div class="msgs" id="msgs" data-last="<?= $messages ? (int) end($messages)['id'] : 0 ?>">
       <?php foreach ($messages as $m): ?>
       <?php $mMine = (int) $m['sender_id'] === $uid; $mDel = !empty($m['deleted_at'] ?? null); ?>
       <div class="bubble <?= $mMine ? 'me' : 'them' ?><?= $mDel ? ' deleted' : '' ?>" data-mid="<?= (int) $m['id'] ?>">
+        <div class="msgmenu"><button type="button" class="msg-op" aria-label="Message options" title="Options">⋮</button>
+          <div class="msgops" hidden>
+            <button type="button" data-sel-msg>✓ Select</button>
+          </div>
+        </div>
         <?php if ($mDel): ?>
           <span class="msg-del">🚫 This message was deleted</span>
           <small><?= e(date('g:i A', strtotime((string) $m['created_at']) ?: time())) ?></small>
         <?php else: ?>
-        <?php if ($mMine): ?>
-        <div class="msgmenu"><button type="button" class="msg-op" aria-label="Message options" title="Options">⋮</button>
-          <div class="msgops" hidden>
-            <?php if ($m['body'] !== ''): ?><button type="button" data-edit-msg>✏️ Edit</button><?php endif; ?>
-            <button type="button" data-del-msg>🗑 Delete</button>
-          </div>
-        </div>
-        <?php endif; ?>
         <?php if ($m['view_once'] && $m['attachment']): ?>
           <?php
             $voIcon = match ($m['attachment_kind']) { 'audio' => '🎤 voice note', 'video' => '🎬 video', default => '📷 photo' };
@@ -198,6 +201,14 @@ site_header();
     </div>
   </form>
 </dialog>
+<dialog id="deldlg">
+  <h3>Delete <span id="delcount">1 message</span>?</h3>
+  <div class="actions" style="margin-top:14px">
+    <button type="button" class="btn-ghost" id="delforme">Delete for me</button>
+    <button type="button" class="btn-danger" id="delall">Delete for everyone</button>
+    <button type="button" class="btn-ghost" data-close>Cancel</button>
+  </div>
+</dialog>
 <script>
 (function(){
   // keep the thread above the on-screen keyboard: browsers that expose
@@ -250,11 +261,10 @@ site_header();
     if(m.status==='read')return '<span class="tick read" title="read">✓✓</span>';
     return '<span class="tick" title="delivered">✓✓</span>';
   }
-  function menuHtml(m){
+  function menuHtml(){
     return '<div class="msgmenu"><button type="button" class="msg-op" aria-label="Message options" title="Options">⋮</button>'
       +'<div class="msgops" hidden>'
-      +(m.body?'<button type="button" data-edit-msg>✏️ Edit</button>':'')
-      +'<button type="button" data-del-msg>🗑 Delete</button>'
+      +'<button type="button" data-sel-msg>✓ Select</button>'
       +'</div></div>';
   }
   function add(m){
@@ -263,9 +273,9 @@ site_header();
     b.className='bubble '+(mine?'me':'them')+(m.deleted?' deleted':'');
     b.dataset.mid=m.id;
     if(m.deleted){
-      b.innerHTML='<span class="msg-del">🚫 This message was deleted</span><small>'+m.time+'</small>';
+      b.innerHTML=menuHtml()+'<span class="msg-del">🚫 This message was deleted</span><small>'+m.time+'</small>';
     } else {
-      b.innerHTML=(mine?menuHtml(m):'')+attachHtml(m)+'<span class="msg-text">'+esc(m.body||'')+'</span>'
+      b.innerHTML=menuHtml()+attachHtml(m)+'<span class="msg-text">'+esc(m.body||'')+'</span>'
         +'<small>'+m.time+(m.edited?'<em class="edited-mark">edited</em>':'')
         +(mine?tickHtml(m):'<button class="msg-flag" type="button" data-dialog="#reportdlg" data-report-msg="'+m.id+'" title="Report this message">⚑</button>')+'</small>';
     }
@@ -362,7 +372,8 @@ site_header();
     }
   });
 
-  // edit/delete: ⋮ menu actions on own bubbles
+  // selection mode: ⋮ → "Select" enters it, clicking bubbles toggles, the top
+  // bar shows edit (single own message) or delete (any count) actions
   var editId=0,editChip=document.getElementById('editchip');
   function clearEdit(){editId=0;editChip.hidden=true;document.getElementById('sendbtn').textContent='Send';}
   function startEdit(bub){
@@ -373,19 +384,80 @@ site_header();
     document.getElementById('sendbtn').textContent='Save';inp.focus();
   }
   document.getElementById('editcancel').addEventListener('click',function(){clearEdit();});
-  box.addEventListener('click',function(ev){
-    var eBtn=ev.target.closest('[data-edit-msg]'),dBtn=ev.target.closest('[data-del-msg]');
-    if(!eBtn&&!dBtn)return;
-    var bub=ev.target.closest('.bubble');if(!bub)return;
-    ev.target.closest('.msgops').hidden=true;
-    if(eBtn){startEdit(bub);return;}
-    if(!confirm('Delete this message for everyone?'))return;
-    var fd=new FormData();
-    fd.append('csrf',csrf);fd.append('conv',conv);fd.append('do','delete');fd.append('id',bub.dataset.mid);
+
+  var selSet={},selBar=document.getElementById('selbar'),
+      selCount=document.getElementById('selcount'),selEditBtn=document.getElementById('seledit');
+  var threadEl=box.closest('.thread');
+  function selIds(){return Object.keys(selSet);}
+  function updateSel(){
+    var ids=selIds(),on=ids.length>0;
+    selBar.hidden=!on;
+    if(threadEl)threadEl.classList.toggle('selmode',on);
+    box.querySelectorAll('.bubble').forEach(function(b){
+      b.classList.toggle('sel',!!selSet[b.dataset.mid]);
+    });
+    selCount.textContent=ids.length+' selected';
+    var editable=false;
+    if(ids.length===1){
+      var b=box.querySelector('.bubble[data-mid="'+ids[0]+'"]'),t=b&&b.querySelector('.msg-text');
+      editable=!!(b&&b.classList.contains('me')&&!b.classList.contains('deleted')&&t&&t.innerText.trim());
+    }
+    selEditBtn.hidden=!editable;
+  }
+  function exitSel(){selSet={};updateSel();}
+  document.getElementById('selcancel').addEventListener('click',exitSel);
+  selEditBtn.addEventListener('click',function(){
+    var b=box.querySelector('.bubble[data-mid="'+selIds()[0]+'"]');
+    exitSel();if(b)startEdit(b);
+  });
+  document.getElementById('seldel').addEventListener('click',function(){
+    var ids=selIds();
+    var allDel=ids.length>0&&ids.every(function(mid){
+      var b=box.querySelector('.bubble[data-mid="'+mid+'"]');
+      return b&&b.classList.contains('me')&&!b.classList.contains('deleted');
+    });
+    document.getElementById('delcount').textContent=ids.length+' message'+(ids.length===1?'':'s');
+    document.getElementById('delall').hidden=!allDel;
+    document.getElementById('deldlg').showModal();
+  });
+  function doDel(forWhom){
+    var ids=selIds(),fd=new FormData();
+    fd.append('csrf',csrf);fd.append('conv',conv);fd.append('do','delete');
+    fd.append('for',forWhom);fd.append('ids',ids.join(','));
     fetch('/api/messages.php',{method:'POST',body:fd,headers:{'X-Requested-With':'fetch'}})
       .then(function(r){return r.json()})
-      .then(function(j){if(j.ok)applyDeleted(bub);else if(j.error)toast(j.error,true);})
+      .then(function(j){
+        if(j.ok){
+          (j.hidden||[]).forEach(function(mid){
+            var b=box.querySelector('.bubble[data-mid="'+mid+'"]');if(b)b.remove();
+          });
+          (j.deleted||[]).forEach(function(mid){
+            var b=box.querySelector('.bubble[data-mid="'+mid+'"]');if(b)applyDeleted(b);
+          });
+          document.getElementById('deldlg').close();exitSel();
+        } else if(j.error)toast(j.error,true);
+      })
       .catch(function(){toast('Could not delete — try again',true);});
+  }
+  document.getElementById('delforme').addEventListener('click',function(){doDel('me');});
+  document.getElementById('delall').addEventListener('click',function(){doDel('everyone');});
+
+  box.addEventListener('click',function(ev){
+    var sBtn=ev.target.closest('[data-sel-msg]');
+    if(sBtn){
+      var bub=ev.target.closest('.bubble');
+      ev.target.closest('.msgops').hidden=true;
+      if(bub){selSet={};selSet[bub.dataset.mid]=1;updateSel();}
+      return;
+    }
+    // in selection mode a plain click on the bubble toggles it — ignore
+    // clicks that land on media, links, buttons or the ⋮ itself
+    if(selBar.hidden)return;
+    if(ev.target.closest('a,button,audio,video,img,.msgmenu'))return;
+    var tb=ev.target.closest('.bubble');
+    if(!tb||!tb.dataset.mid)return;
+    if(selSet[tb.dataset.mid])delete selSet[tb.dataset.mid];else selSet[tb.dataset.mid]=1;
+    updateSel();
   });
 
   document.getElementById('composer').addEventListener('submit',function(ev){

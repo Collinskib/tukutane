@@ -352,7 +352,7 @@ main{margin-top:0;margin-bottom:0;min-width:0;width:100%;flex:1}
 .tick.read{color:var(--accent-soft);opacity:1}
 .bubble{position:relative}
 .msgmenu{position:absolute;top:2px;right:4px;opacity:0;transition:opacity var(--dur-fast)}
-.bubble.me:hover .msgmenu,.msgmenu:has(.msgops:not([hidden])){opacity:1}
+.bubble:hover .msgmenu,.msgmenu:has(.msgops:not([hidden])){opacity:1}
 @media(pointer:coarse){.msgmenu{opacity:.5}}
 .msg-op{background:none;border:0;color:inherit;opacity:.7;cursor:pointer;font-size:.9rem;padding:2px 5px;border-radius:8px;line-height:1}
 .msgops{position:absolute;top:20px;right:0;z-index:6;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-lg);overflow:hidden;min-width:120px;padding:4px}
@@ -361,6 +361,15 @@ main{margin-top:0;margin-bottom:0;min-width:0;width:100%;flex:1}
 .msg-del{font-style:italic;font-size:.92rem;opacity:.75}
 .bubble.deleted{opacity:.8}
 .edited-mark{font-size:.92em;opacity:.8;font-style:italic;margin-inline:.4em}
+.selbar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line-soft);background:var(--card)}
+.selbar b{flex:1;font-size:14px;font-weight:600}
+.selbar .icon-btn{font-size:18px;line-height:1;padding:6px 8px;border-radius:var(--r-pill);cursor:pointer;color:var(--ink)}
+@media(hover:hover){.selbar .icon-btn:hover{background:var(--bg)}}
+.thread.selmode .thread-head{display:none}
+.bubble.sel{box-shadow:0 0 0 2px var(--accent)}
+.bubble.sel .msgmenu{opacity:0!important;pointer-events:none}
+.thread.selmode .msgs .bubble{cursor:pointer}
+#deldlg .actions{justify-content:flex-start;flex-wrap:wrap}
 .attach-prev{display:inline-flex;align-items:center;max-width:220px}
 .attach-prev-a{height:34px;width:210px;max-width:100%}
 .attach-prev-v{height:64px;max-width:180px;border-radius:10px}
