@@ -5,7 +5,11 @@ import { api } from '../../lib/api';
 import { Avatar, Screen } from '../../components/ui';
 import { C } from '../../lib/theme';
 
-type Msg = { id: number; mine: boolean; body: string; time: string; name: string; photo: string; pinned: boolean; host?: boolean; edited?: boolean; deleted?: boolean };
+type Msg = {
+  id: number; mine: boolean; body: string; time: string; name: string; photo: string;
+  pinned: boolean; host?: boolean; edited?: boolean; deleted?: boolean;
+  reply?: { id: number; mine: boolean; name: string; body: string; kind?: string | null; deleted?: boolean } | null;
+};
 
 export default function EventChat() {
   const { id, title } = useLocalSearchParams<{ id: string; title?: string }>();
@@ -17,6 +21,8 @@ export default function EventChat() {
   const [isHost, setIsHost] = useState(false);
   const [sel, setSel] = useState<Set<number>>(new Set());
   const [editing, setEditing] = useState<Msg | null>(null);
+  const [replying, setReplying] = useState<Msg | null>(null);
+  const flat = useRef<FlatList<Msg>>(null);
   const lastId = useRef(0);
 
   const load = useCallback(async () => {
@@ -67,8 +73,9 @@ export default function EventChat() {
     }
     if (!b) return;
     setBody('');
+    const rep = replying; setReplying(null);
     try {
-      const d = await api('event-chat', {}, { id: Number(id), body: b });
+      const d = await api('event-chat', {}, { id: Number(id), body: b, ...(rep ? { reply_to: rep.id } : {}) });
       lastId.current = d.message.id;
       setItems((old) => [...old, d.message]);
     } catch { setBody(b); }
@@ -107,6 +114,27 @@ export default function EventChat() {
     } catch (e: any) { Alert.alert('Couldn’t delete', e.message); }
   };
 
+  const replySel = () => {
+    const m = items.find((x) => sel.has(x.id));
+    if (!m) return;
+    setReplying(m); setEditing(null); setSel(new Set());
+  };
+  const repSel = () => {
+    const m = items.find((x) => sel.has(x.id));
+    if (!m) return;
+    setSel(new Set());
+    Alert.alert(`Report ${m.name}'s message?`, 'Tell us briefly what’s wrong.', [
+      { text: 'Cancel', style: 'cancel' as const },
+      ...['Spam', 'Harassment', 'Unsafe or harmful'].map((reason) => ({
+        text: reason,
+        onPress: async () => {
+          try { await api('report', {}, { type: 'event_message', id: m.id, reason }); Alert.alert('Report sent', 'Thanks — we’ll review it.'); }
+          catch (e: any) { Alert.alert('Couldn’t report', e.message); }
+        },
+      })),
+    ]);
+  };
+
   const pin = (m: Msg) => api('event-chat', {}, { id: Number(id), do: 'pin', mid: m.id }).then(load);
   const toggleMute = () => api('event-chat', {}, { id: Number(id), do: 'mute', on: !muted }).then(() => setMuted(!muted));
 
@@ -114,6 +142,8 @@ export default function EventChat() {
   const selOne = sel.size === 1 ? items.find((x) => sel.has(x.id)) : undefined;
   const canEditSel = !!selOne && selOne.mine && !selOne.deleted && !!selOne.body;
   const canPinSel = isHost && !!selOne && !selOne.deleted;
+  const canReplySel = !!selOne && !selOne.deleted;
+  const canRepSel = !!selOne && !selOne.mine;
 
   return (
     <Screen pad={false} bottom>
@@ -124,6 +154,8 @@ export default function EventChat() {
               <Pressable onPress={() => setSel(new Set())} hitSlop={10}><Text style={s.back}>✕</Text></Pressable>
               <Text style={s.headTitle}>{sel.size} selected</Text>
               <View style={{ flex: 1 }} />
+              {canReplySel && <Pressable onPress={replySel} hitSlop={10}><Text style={{ fontSize: 18 }}>↩</Text></Pressable>}
+              {canRepSel && <Pressable onPress={repSel} hitSlop={10}><Text style={{ fontSize: 18 }}>⚑</Text></Pressable>}
               {canPinSel && <Pressable onPress={() => { if (selOne) pin(selOne); setSel(new Set()); }} hitSlop={10}><Text style={{ fontSize: 18 }}>📌</Text></Pressable>}
               {canEditSel && <Pressable onPress={editSel} hitSlop={10}><Text style={{ fontSize: 18 }}>✏️</Text></Pressable>}
               <Pressable onPress={delSel} hitSlop={10}><Text style={{ fontSize: 18 }}>🗑</Text></Pressable>
@@ -144,7 +176,12 @@ export default function EventChat() {
           </Pressable>
         )}
         <FlatList
+          ref={flat}
           data={items} inverted={false}
+          onScrollToIndexFailed={({ averageItemLength, index }) => {
+            flat.current?.scrollToOffset({ offset: (averageItemLength || 60) * index });
+            setTimeout(() => flat.current?.scrollToIndex({ index, viewPosition: 0.5 }), 100);
+          }}
           keyExtractor={(m) => String(m.id)}
           contentContainerStyle={{ padding: 12 }}
           onContentSizeChange={() => {}}
@@ -164,12 +201,43 @@ export default function EventChat() {
                 )}
                 {m.deleted
                   ? <Text style={[s.delTxt, m.mine ? s.mineTxt : s.theirTxt]}>🚫 This message was deleted</Text>
-                  : <Text style={m.mine ? s.mineTxt : s.theirTxt}>{m.body}</Text>}
+                  : (
+                    <>
+                      {m.reply && (
+                        <Pressable onPress={() => {
+                          const idx = items.findIndex((x) => x.id === m.reply!.id);
+                          if (idx >= 0) flat.current?.scrollToIndex({ index: idx, viewPosition: 0.5 });
+                        }} style={[s.quote, m.mine ? s.quoteMine : s.quoteTheirs]}>
+                          <Text numberOfLines={1} style={[s.quoteName, m.mine ? s.quoteTxtMine : s.quoteNameTheirs]}>
+                            {m.reply.mine ? 'You' : m.reply.name}
+                          </Text>
+                          <Text numberOfLines={2} style={[s.quoteBody, m.mine ? s.quoteTxtMine : s.quoteBodyTheirs]}>
+                            {m.reply.deleted ? '🚫 deleted' : (m.reply.body || '…')}
+                          </Text>
+                        </Pressable>
+                      )}
+                      <Text style={m.mine ? s.mineTxt : s.theirTxt}>{m.body}</Text>
+                    </>
+                  )}
                 <Text style={s.time}>{m.time}{m.edited ? ' · edited' : ''}</Text>
               </View>
             </Pressable>
           )}
         />
+        {replying && (
+          <View style={s.editBar}>
+            <Text style={s.replyArrow}>↩</Text>
+            <View style={{ flex: 1, minWidth: 0, borderLeftWidth: 3, borderLeftColor: C.accent, paddingLeft: 8 }}>
+              <Text numberOfLines={1} style={[s.editTxt, { fontWeight: '700' }]}>
+                {replying.mine ? 'You' : replying.name}
+              </Text>
+              <Text numberOfLines={1} style={s.editTxt}>{replying.body || '…'}</Text>
+            </View>
+            <Pressable onPress={() => setReplying(null)} hitSlop={8}>
+              <Text style={{ color: C.soft, fontSize: 15, fontWeight: '700' }}>✕</Text>
+            </Pressable>
+          </View>
+        )}
         {editing && (
           <View style={s.editBar}>
             <Text style={s.editTxt}>✏️ Editing message</Text>
@@ -198,6 +266,15 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', marginBottom: 8, alignItems: 'flex-end', gap: 8 },
   rowSel: { backgroundColor: C.accent + '1f', borderRadius: 14 },
   delTxt: { fontStyle: 'italic', fontSize: 14.5 },
+  replyArrow: { color: C.accent, fontSize: 18, fontWeight: '700', marginRight: 8 },
+  quote: { borderLeftWidth: 3, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5, marginBottom: 5 },
+  quoteMine: { borderLeftColor: '#f4ab77', backgroundColor: 'rgba(0,0,0,.18)' },
+  quoteTheirs: { borderLeftColor: C.accent, backgroundColor: 'rgba(212,92,54,.09)' },
+  quoteName: { fontSize: 12.5, fontWeight: '700' },
+  quoteNameTheirs: { color: C.accent },
+  quoteTxtMine: { color: 'rgba(255,255,255,.85)' },
+  quoteBody: { fontSize: 13, lineHeight: 17 },
+  quoteBodyTheirs: { color: C.ink },
   editBar: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: 14, paddingVertical: 8, backgroundColor: '#fdf3e4',

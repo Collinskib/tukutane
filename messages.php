@@ -109,7 +109,9 @@ site_header();
     <div class="selbar" id="selbar" hidden>
       <button type="button" class="icon-btn" id="selcancel" aria-label="Cancel selection">✕</button>
       <b id="selcount">0 selected</b>
+      <button type="button" class="icon-btn" id="selreply" hidden title="Reply">↩</button>
       <button type="button" class="icon-btn" id="seledit" hidden title="Edit">✏️</button>
+      <button type="button" class="icon-btn" id="selrep" hidden title="Report">⚑</button>
       <button type="button" class="icon-btn" id="seldel" title="Delete">🗑</button>
     </div>
     <div class="msgs" id="msgs" data-last="<?= $messages ? (int) end($messages)['id'] : 0 ?>">
@@ -146,6 +148,18 @@ site_header();
         <?php elseif ($m['attachment']): ?>
         <a class="attach-file" href="uploads/<?= e($m['attachment']) ?>" target="_blank" download="<?= e($m['attachment_name'] ?? 'file') ?>">📄 <?= e($m['attachment_name'] ?? 'attachment') ?></a>
         <?php endif; ?>
+        <?php if (!empty($m['reply_to']) && ($m['r_sender'] ?? null) !== null): ?>
+        <?php
+          $rDel = !empty($m['r_deleted']);
+          $rTxt = $rDel ? '🚫 deleted'
+            : ((string) ($m['r_body'] ?? '') !== '' ? mb_strimwidth((string) $m['r_body'], 0, 80, '…')
+            : match ($m['r_kind'] ?? '') { 'image' => '📷 Photo', 'audio' => '🎤 Voice note', 'video' => '🎬 Video', default => '📄 File' });
+        ?>
+        <span class="msg-quote" data-rid="<?= (int) $m['reply_to'] ?>">
+          <b><?= e((int) $m['r_sender'] === $uid ? 'You' : ($m['r_name'] ?? '')) ?></b>
+          <i><?= e($rTxt) ?></i>
+        </span>
+        <?php endif; ?>
         <span class="msg-text"><?= nl2br(e($m['body'])) ?></span><small><?= e(date('g:i A', strtotime((string) $m['created_at']) ?: time())) ?><?php if (!empty($m['edited_at'] ?? null)): ?><em class="edited-mark">edited</em><?php endif; ?><?php if ($mMine): ?><?php $st = !empty($m['read_at']) ? 'read' : (!empty($m['delivered_at'] ?? null) ? 'delivered' : 'sent'); ?><span class="tick <?= $st === 'read' ? 'read' : '' ?>" title="<?= $st ?>"><?= $st === 'sent' ? '✓' : '✓✓' ?></span><?php else: ?><button class="msg-flag" type="button" data-dialog="#reportdlg" data-report-msg="<?= (int) $m['id'] ?>" title="Report this message">⚑</button><?php endif; ?></small>
         <?php endif; ?>
       </div>
@@ -164,6 +178,7 @@ site_header();
       <span class="attach-chip" id="attachchip" hidden></span>
       <span class="attach-prev" id="attachprev" hidden></span>
       <span class="attach-chip" id="editchip" hidden>✏️ Editing message <button type="button" id="editcancel" title="Cancel edit">✕</button></span>
+      <span class="attach-chip" id="replychip" hidden>↩ <span id="replytxt"></span> <button type="button" id="replycancel" title="Cancel reply">✕</button></span>
       <label class="once-toggle" id="oncetoggle" hidden><input type="checkbox" name="view_once" value="1"> 🔥 view once</label>
       <input name="body" id="msgbody" autocomplete="off" maxlength="1000" placeholder="Write a message…">
       <button type="submit" id="sendbtn">Send</button>
@@ -257,6 +272,13 @@ site_header();
       return '<video class="attach-video" controls preload="metadata" playsinline src="uploads/'+m.attachment+'"></video>';
     return '<a class="attach-file" href="uploads/'+m.attachment+'" target="_blank" download="'+escAttr(m.attachment_name||'file')+'">📄 '+esc(m.attachment_name||'attachment')+'</a>';
   }
+  function replyHtml(m){
+    if(!m.reply)return '';
+    var r=m.reply,txt=r.deleted?'🚫 deleted'
+      :(r.body?r.body.substr(0,80):({image:'📷 Photo',audio:'🎤 Voice note',video:'🎬 Video'})[r.kind]||'📄 File');
+    var nm=r.mine?'You':r.name;
+    return '<span class="msg-quote" data-rid="'+r.id+'"><b>'+esc(nm)+'</b><i>'+esc(txt)+'</i></span>';
+  }
   function tickHtml(m){
     if(!m.status||m.status==='sent')return '<span class="tick" title="sent">✓</span>';
     if(m.status==='read')return '<span class="tick read" title="read">✓✓</span>';
@@ -277,7 +299,7 @@ site_header();
     if(m.deleted){
       b.innerHTML=menuHtml()+'<span class="msg-del">🚫 This message was deleted</span><small>'+m.time+'</small>';
     } else {
-      b.innerHTML=menuHtml()+attachHtml(m)+'<span class="msg-text">'+esc(m.body||'')+'</span>'
+      b.innerHTML=menuHtml()+attachHtml(m)+replyHtml(m)+'<span class="msg-text">'+esc(m.body||'')+'</span>'
         +'<small>'+m.time+(m.edited?'<em class="edited-mark">edited</em>':'')
         +(mine?tickHtml(m):'<button class="msg-flag" type="button" data-dialog="#reportdlg" data-report-msg="'+m.id+'" title="Report this message">⚑</button>')+'</small>';
     }
@@ -387,8 +409,25 @@ site_header();
   }
   document.getElementById('editcancel').addEventListener('click',function(){clearEdit();});
 
+  // reply state: the id we're quoting + the composer's reply chip
+  var replyTo=0,replyChip=document.getElementById('replychip'),replyTxt=document.getElementById('replytxt');
+  function clearReply(){replyTo=0;replyChip.hidden=true;}
+  function startReply(bub){
+    var t=bub.querySelector('.msg-text');
+    replyTo=+bub.dataset.mid;
+    var nm=bub.classList.contains('me')?'You':document.querySelector('.thread-head .who b').textContent;
+    var snip=bub.classList.contains('deleted')?'🚫 deleted'
+      :(t&&t.innerText.trim()?t.innerText.trim().substr(0,60):(bub.querySelector('.attach-img')?'📷 Photo':bub.querySelector('.attach-audio')?'🎤 Voice note':bub.querySelector('.attach-video')?'🎬 Video':bub.querySelector('.attach-once')?'🔥 View once media':bub.querySelector('.attach-file')?'📄 File':'message'));
+    replyTxt.textContent=nm+': '+snip;
+    replyChip.hidden=false;
+    clearEdit();
+    document.getElementById('msgbody').focus();
+  }
+  document.getElementById('replycancel').addEventListener('click',clearReply);
+
   var selSet={},selBar=document.getElementById('selbar'),
-      selCount=document.getElementById('selcount'),selEditBtn=document.getElementById('seledit');
+      selCount=document.getElementById('selcount'),selEditBtn=document.getElementById('seledit'),
+      selReplyBtn=document.getElementById('selreply'),selRepBtn=document.getElementById('selrep');
   var threadEl=box.closest('.thread');
   function selIds(){return Object.keys(selSet);}
   function updateSel(){
@@ -401,18 +440,31 @@ site_header();
       var c=b.querySelector('.selcheck');if(c)c.checked=on;
     });
     selCount.textContent=ids.length+' selected';
-    var editable=false;
+    var editable=false,replyable=false,reportable=false;
     if(ids.length===1){
       var b=box.querySelector('.bubble[data-mid="'+ids[0]+'"]'),t=b&&b.querySelector('.msg-text');
+      replyable=!!(b&&!b.classList.contains('deleted'));
+      reportable=!!(b&&!b.classList.contains('me'));
       editable=!!(b&&b.classList.contains('me')&&!b.classList.contains('deleted')&&t&&t.innerText.trim());
     }
     selEditBtn.hidden=!editable;
+    selReplyBtn.hidden=!replyable;
+    selRepBtn.hidden=!reportable;
   }
   function exitSel(){selSet={};updateSel();}
   document.getElementById('selcancel').addEventListener('click',exitSel);
   selEditBtn.addEventListener('click',function(){
     var b=box.querySelector('.bubble[data-mid="'+selIds()[0]+'"]');
     exitSel();if(b)startEdit(b);
+  });
+  selReplyBtn.addEventListener('click',function(){
+    var b=box.querySelector('.bubble[data-mid="'+selIds()[0]+'"]');
+    exitSel();if(b)startReply(b);
+  });
+  selRepBtn.addEventListener('click',function(){
+    repInput.value=selIds()[0]||0;
+    exitSel();
+    document.getElementById('reportdlg').showModal();
   });
   document.getElementById('seldel').addEventListener('click',function(){
     var ids=selIds();
@@ -447,6 +499,14 @@ site_header();
   document.getElementById('delall').addEventListener('click',function(){doDel('everyone');});
 
   box.addEventListener('click',function(ev){
+    // tap a quote → jump to the original bubble
+    var q=ev.target.closest('.msg-quote');
+    if(q){
+      var orig=box.querySelector('.bubble[data-mid="'+q.dataset.rid+'"]');
+      if(orig){orig.scrollIntoView({block:'center',behavior:'smooth'});
+        orig.classList.add('flash');setTimeout(function(){orig.classList.remove('flash');},900);}
+      return;
+    }
     var sBtn=ev.target.closest('[data-sel-msg]');
     if(sBtn){
       var bub=ev.target.closest('.bubble');
@@ -495,11 +555,13 @@ site_header();
     }
     if(!body&&!fileInp.files.length)return;
     btn.disabled=true;
-    fetch('/api/messages.php',{method:'POST',body:new FormData(this),headers:{'X-Requested-With':'fetch'}})
+    var sfd=new FormData(this);
+    if(replyTo)sfd.append('reply_to',replyTo);
+    fetch('/api/messages.php',{method:'POST',body:sfd,headers:{'X-Requested-With':'fetch'}})
       .then(function(r){return r.json()})
       .then(function(j){
         btn.disabled=false;
-        if(j.ok&&j.message){add(j.message);last=+j.message.id;inp.value='';fileInp.value='';chip.hidden=true;syncOnce();syncPrev();inp.focus();}
+        if(j.ok&&j.message){add(j.message);last=+j.message.id;inp.value='';fileInp.value='';chip.hidden=true;syncOnce();syncPrev();clearReply();inp.focus();}
         else if(j.error)toast(j.error,true);
       })
       .catch(function(){btn.disabled=false;toast('Could not send — try again',true);});

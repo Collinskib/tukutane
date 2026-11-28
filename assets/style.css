@@ -373,6 +373,12 @@ main{margin-top:0;margin-bottom:0;min-width:0;width:100%;flex:1}
 .bubble:hover .selcheck,.thread.selmode .selcheck{opacity:1}
 @media(pointer:coarse){.selcheck{opacity:.45}}
 #deldlg .actions{justify-content:flex-start;flex-wrap:wrap}
+.msg-quote{display:block;border-left:3px solid var(--accent);background:rgba(0,0,0,.05);border-radius:8px;padding:4px 9px;margin-bottom:4px;cursor:pointer}
+.msg-quote b{display:block;font-size:11px;font-weight:700}
+.msg-quote i{display:block;font-size:12px;opacity:.8;font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.bubble.me .msg-quote{background:rgba(255,255,255,.16);border-left-color:var(--accent-soft)}
+.bubble.me .msg-quote i{color:var(--cream);opacity:.85}
+.bubble.flash{box-shadow:0 0 0 2px var(--accent)}
 .attach-prev{display:inline-flex;align-items:center;max-width:220px}
 .attach-prev-a{height:34px;width:210px;max-width:100%}
 .attach-prev-v{height:64px;max-width:180px;border-radius:10px}

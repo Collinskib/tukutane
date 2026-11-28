@@ -48,7 +48,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$att) $viewOnce = 0; // view-once only applies to media
     $tStart = isset($_POST['trim_start']) && $_POST['trim_start'] !== '' ? (float) $_POST['trim_start'] : null;
     $tEnd   = isset($_POST['trim_end']) && $_POST['trim_end'] !== '' ? (float) $_POST['trim_end'] : null;
-    $id = send_message((int) $conv['id'], $uid, $body, $att ?: null, $viewOnce, $tStart, $tEnd);
+    $replyTo = (int) ($_POST['reply_to'] ?? 0);
+    if ($replyTo && !message_in_conv($replyTo, (int) $conv['id'])) $replyTo = null;
+    $id = send_message((int) $conv['id'], $uid, $body, $att ?: null, $viewOnce, $tStart, $tEnd, $replyTo);
     set_typing((int) $conv['id'], $uid, false);
     // notify the other party (once per unread burst, unless they muted the chat)
     $pending = db()->prepare('SELECT COUNT(*) FROM messages WHERE conversation_id = :c AND sender_id = :s AND read_at IS NULL');
@@ -63,6 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'attachment_kind' => $att[2] ?? null,
         'view_once' => $viewOnce, 'consumed_at' => null, 'status' => 'sent',
         'trim_start' => $tStart, 'trim_end' => $tEnd,
+        'reply' => reply_out(message_get($id), $uid),
     ]]);
     exit;
 }
@@ -92,4 +95,5 @@ echo json_encode(['typing' => peer_typing((int) $conv['id'], $otherId),
     'edited' => !empty($m['edited_at']), 'deleted' => !empty($m['deleted_at']),
     'trim_start' => ($m['trim_start'] ?? null) !== null ? (float) $m['trim_start'] : null,
     'trim_end' => ($m['trim_end'] ?? null) !== null ? (float) $m['trim_end'] : null,
+    'reply' => reply_out($m, $uid),
 ], $rows)]);

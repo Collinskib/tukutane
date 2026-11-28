@@ -74,4 +74,18 @@ if (!col_exists('event_messages', 'edited_at')) {
 } else {
     echo "skip event_messages.edited_at already present\n";
 }
+
+if (!col_exists('messages', 'reply_to')) {
+    db()->exec('ALTER TABLE messages ADD COLUMN reply_to INT NULL');
+    echo "OK   messages.reply_to\n";
+} else {
+    echo "skip messages.reply_to already present\n";
+}
+
+if (!col_exists('event_messages', 'reply_to')) {
+    db()->exec('ALTER TABLE event_messages ADD COLUMN reply_to INT NULL');
+    echo "OK   event_messages.reply_to\n";
+} else {
+    echo "skip event_messages.reply_to already present\n";
+}
 echo "done\n";

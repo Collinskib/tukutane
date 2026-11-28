@@ -673,8 +673,13 @@ function my_conversations(int $me): array {
 }
 
 function messages_since(int $convId, int $afterId = 0, int $limit = 60, int $me = 0): array {
-    $sql = 'SELECT m.*, u.name, u.photo FROM messages m
+    $sql = 'SELECT m.*, u.name, u.photo,
+                   rm.sender_id AS r_sender, rm.body AS r_body, rm.deleted_at AS r_deleted,
+                   rm.attachment_kind AS r_kind, ru.name AS r_name
+            FROM messages m
             JOIN users u ON u.id = m.sender_id
+            LEFT JOIN messages rm ON rm.id = m.reply_to
+            LEFT JOIN users ru ON ru.id = rm.sender_id
             WHERE m.conversation_id = :c AND m.id > :a';
     if ($me) $sql .= ' AND NOT FIND_IN_SET(:me, IFNULL(m.hidden_for, ""))';
     $sql .= ' ORDER BY m.id DESC LIMIT ' . (int) $limit;
@@ -685,6 +690,44 @@ function messages_since(int $convId, int $afterId = 0, int $limit = 60, int $me 
     return array_reverse($stmt->fetchAll(PDO::FETCH_ASSOC));
 }
 
+// Quote preview for a reply: resolved via the r_* join columns on the row.
+// Returns null when there's no reply_to or the original row is gone.
+function reply_out(array $m, int $me): ?array {
+    if (empty($m['reply_to']) || ($m['r_sender'] ?? null) === null) return null;
+    return [
+        'id'      => (int) $m['reply_to'],
+        'mine'    => (int) $m['r_sender'] === $me,
+        'name'    => (string) ($m['r_name'] ?? ''),
+        'body'    => !empty($m['r_deleted']) ? '' : (string) ($m['r_body'] ?? ''),
+        'kind'    => $m['r_kind'] ?? null,
+        'deleted' => !empty($m['r_deleted']),
+    ];
+}
+
+// A reply_to must point at a message inside the same conversation —
+// otherwise the quote join would leak another thread's content.
+function message_in_conv(int $mid, int $convId): bool {
+    $stmt = db()->prepare('SELECT 1 FROM messages WHERE id = :i AND conversation_id = :c');
+    $stmt->execute([':i' => $mid, ':c' => $convId]);
+    return (bool) $stmt->fetch();
+}
+
+function message_get(int $mid): ?array {
+    $stmt = db()->prepare(
+        'SELECT m.*, u.name, u.photo,
+                rm.sender_id AS r_sender, rm.body AS r_body, rm.deleted_at AS r_deleted,
+                rm.attachment_kind AS r_kind, ru.name AS r_name
+         FROM messages m
+         JOIN users u ON u.id = m.sender_id
+         LEFT JOIN messages rm ON rm.id = m.reply_to
+         LEFT JOIN users ru ON ru.id = rm.sender_id
+         WHERE m.id = :i'
+    );
+    $stmt->execute([':i' => $mid]);
+    $m = $stmt->fetch(PDO::FETCH_ASSOC);
+    return $m ?: null;
+}
+
 function conversation_for(int $convId, int $me): ?array {
     $stmt = db()->prepare('SELECT * FROM conversations WHERE id = :c AND (user_one = :m1 OR user_two = :m2)');
     $stmt->execute([':c' => $convId, ':m1' => $me, ':m2' => $me]);
@@ -692,14 +735,15 @@ function conversation_for(int $convId, int $me): ?array {
 }
 
 function send_message(int $convId, int $me, string $body, ?array $att = null, int $viewOnce = 0,
-                      ?float $trimStart = null, ?float $trimEnd = null): int {
+                      ?float $trimStart = null, ?float $trimEnd = null, ?int $replyTo = null): int {
     // trim only applies to video attachments
     if (($att[2] ?? '') !== 'video') { $trimStart = $trimEnd = null; }
-    db()->prepare('INSERT INTO messages (conversation_id, sender_id, body, attachment, attachment_name, attachment_kind, view_once, trim_start, trim_end)
-                   VALUES (:c, :s, :b, :a, :an, :ak, :vo, :ts, :te)')
+    db()->prepare('INSERT INTO messages (conversation_id, sender_id, body, attachment, attachment_name, attachment_kind, view_once, trim_start, trim_end, reply_to)
+                   VALUES (:c, :s, :b, :a, :an, :ak, :vo, :ts, :te, :rt)')
         ->execute([':c' => $convId, ':s' => $me, ':b' => mb_substr($body, 0, 1000),
                    ':a' => $att[0] ?? null, ':an' => $att[1] ?? null, ':ak' => $att[2] ?? null,
-                   ':vo' => $viewOnce ? 1 : 0, ':ts' => $trimStart, ':te' => $trimEnd]);
+                   ':vo' => $viewOnce ? 1 : 0, ':ts' => $trimStart, ':te' => $trimEnd,
+                   ':rt' => $replyTo]);
     $id = (int) db()->lastInsertId();
     db()->prepare('UPDATE conversations SET last_message_at = NOW() WHERE id = :c')
         ->execute([':c' => $convId]);
@@ -1198,8 +1242,12 @@ function can_event_chat(array $ev, int $uid): bool {
 }
 
 function event_messages(int $gid, int $after = 0, int $limit = 60, int $me = 0): array {
-    $sql = 'SELECT m.*, u.name AS sender_name, u.photo AS sender_photo
+    $sql = 'SELECT m.*, u.name AS sender_name, u.photo AS sender_photo,
+                   rm.sender_id AS r_sender, rm.body AS r_body, rm.deleted_at AS r_deleted,
+                   ru.name AS r_name
             FROM event_messages m JOIN users u ON u.id = m.sender_id
+            LEFT JOIN event_messages rm ON rm.id = m.reply_to
+            LEFT JOIN users ru ON ru.id = rm.sender_id
             WHERE m.gathering_id = :g AND m.id > :a';
     if ($me) $sql .= ' AND NOT FIND_IN_SET(:me, IFNULL(m.hidden_for, ""))';
     $sql .= ' ORDER BY m.id LIMIT ' . (int) $limit;
@@ -1211,8 +1259,14 @@ function event_messages(int $gid, int $after = 0, int $limit = 60, int $me = 0):
 }
 
 function event_message_get(int $mid): ?array {
-    $stmt = db()->prepare('SELECT m.*, u.name AS sender_name FROM event_messages m
-                           JOIN users u ON u.id = m.sender_id WHERE m.id = :i');
+    $stmt = db()->prepare('SELECT m.*, u.name AS sender_name, u.photo AS sender_photo,
+                                  rm.sender_id AS r_sender, rm.body AS r_body,
+                                  rm.deleted_at AS r_deleted, ru.name AS r_name
+                           FROM event_messages m
+                           JOIN users u ON u.id = m.sender_id
+                           LEFT JOIN event_messages rm ON rm.id = m.reply_to
+                           LEFT JOIN users ru ON ru.id = rm.sender_id
+                           WHERE m.id = :i');
     $stmt->execute([':i' => $mid]);
     $m = $stmt->fetch(PDO::FETCH_ASSOC);
     return $m ?: null;
@@ -1227,10 +1281,16 @@ function event_pinned(int $gid): ?array {
     return $m ?: null;
 }
 
-function event_chat_send(int $gid, int $uid, string $body): int {
-    db()->prepare('INSERT INTO event_messages (gathering_id, sender_id, body) VALUES (:g, :u, :b)')
-        ->execute([':g' => $gid, ':u' => $uid, ':b' => mb_substr($body, 0, 1000)]);
+function event_chat_send(int $gid, int $uid, string $body, ?int $replyTo = null): int {
+    db()->prepare('INSERT INTO event_messages (gathering_id, sender_id, body, reply_to) VALUES (:g, :u, :b, :r)')
+        ->execute([':g' => $gid, ':u' => $uid, ':b' => mb_substr($body, 0, 1000), ':r' => $replyTo]);
     return (int) db()->lastInsertId();
+}
+
+function event_message_in_gathering(int $mid, int $gid): bool {
+    $stmt = db()->prepare('SELECT 1 FROM event_messages WHERE id = :i AND gathering_id = :g');
+    $stmt->execute([':i' => $mid, ':g' => $gid]);
+    return (bool) $stmt->fetch();
 }
 
 // Same edit/delete/hide semantics as 1:1 messages. Delete-for-everyone in a

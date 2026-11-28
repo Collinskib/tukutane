@@ -331,7 +331,9 @@ case 'event-chat': {
         }
         $body = trim((string) pin('body'));
         if ($body === '') jerr('Say something first.');
-        $mid = event_chat_send($gid, $uid, $body);
+        $replyTo = (int) pin('reply_to');
+        if ($replyTo && !event_message_in_gathering($replyTo, $gid)) $replyTo = null;
+        $mid = event_chat_send($gid, $uid, $body, $replyTo);
         $m = event_message_get($mid);
         foreach (event_chat_audience($gid, $uid) as $rid) {
             notify($rid, 'event_chat', $u['name'] . ' in "' . $ev['title'] . '": ' . mb_substr($body, 0, 60), 'event.php?id=' . $gid);
@@ -470,20 +472,16 @@ case 'messages': {
         if (!$att) $viewOnce = 0; // view-once only applies to media
         $tStart = pin('trim_start') !== '' ? (float) pin('trim_start') : null;
         $tEnd   = pin('trim_end') !== '' ? (float) pin('trim_end') : null;
-        $id = send_message((int) $conv['id'], $uid, $body, $att ?: null, $viewOnce, $tStart, $tEnd);
+        $replyTo = (int) pin('reply_to');
+        if ($replyTo && !message_in_conv($replyTo, (int) $conv['id'])) $replyTo = null;
+        $id = send_message((int) $conv['id'], $uid, $body, $att ?: null, $viewOnce, $tStart, $tEnd, $replyTo);
         set_typing((int) $conv['id'], $uid, false);
         $pending = db()->prepare('SELECT COUNT(*) FROM messages WHERE conversation_id=:c AND sender_id=:s AND read_at IS NULL');
         $pending->execute([':c' => $conv['id'], ':s' => $uid]);
         if ((int) $pending->fetchColumn() === 1 && !conversation_muted((int) $conv['id'], $otherId)) {
             notify($otherId, 'message', $u['name'] . ': ' . message_preview($body, $att), 'messages.php?c=' . $conv['id']);
         }
-        jout(['ok' => true, 'message' => [
-            'id' => $id, 'conv' => (int) $conv['id'], 'mine' => true, 'body' => mb_substr($body, 0, 1000),
-            'time' => date('g:i A'), 'at' => date('Y-m-d H:i:s'),
-            'att' => $att[0] ?? null, 'attName' => $att[1] ?? null, 'attKind' => $att[2] ?? null,
-            'viewOnce' => $viewOnce, 'opened' => false, 'status' => 'sent',
-            'trimStart' => $tStart, 'trimEnd' => $tEnd,
-        ]]);
+        jout(['ok' => true, 'message' => msg_out(message_get($id), $uid)]);
     }
 
     mark_delivered((int) $conv['id'], $uid);

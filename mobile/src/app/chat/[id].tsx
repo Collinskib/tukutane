@@ -18,6 +18,7 @@ type Msg = {
   status?: 'sent' | 'delivered' | 'read';
   edited?: boolean; deleted?: boolean;
   trimStart?: number | null; trimEnd?: number | null;
+  reply?: { id: number; mine: boolean; name: string; body: string; kind?: string | null; deleted?: boolean } | null;
 };
 type Staged = { uri: string; name: string; mime: string; kind: 'image' | 'audio' | 'video' | 'file'; trimStart?: number; trimEnd?: number };
 type Presence = { online: boolean; lastSeen?: string | null };
@@ -178,6 +179,7 @@ export default function ChatThread() {
   const [recSecs, setRecSecs] = useState(0);
   const [viewer, setViewer] = useState<string | null>(null);
   const [editing, setEditing] = useState<Msg | null>(null);
+  const [replying, setReplying] = useState<Msg | null>(null);
   const [sel, setSel] = useState<Set<number>>(new Set());
   const [editorOpen, setEditorOpen] = useState(false);
   const lastId = useRef(0);
@@ -234,12 +236,14 @@ export default function ChatThread() {
     }
     if (!b && !att) return;
     setBody(''); const a = att; setAtt(null); const vo = once; setOnce(false);
+    const rep = replying; setReplying(null);
     try {
       const extra: Record<string, any> = { conv: Number(id), body: b, view_once: vo ? 1 : 0 };
       if (a?.kind === 'video' && a.trimEnd) { extra.trim_start = a.trimStart ?? 0; extra.trim_end = a.trimEnd; }
+      if (rep) extra.reply_to = rep.id;
       const d = a
         ? await apiUpload('messages', {}, { uri: a.uri, name: a.name, type: a.mime }, extra)
-        : await api('messages', {}, { conv: Number(id), body: b });
+        : await api('messages', {}, { conv: Number(id), body: b, ...(rep ? { reply_to: rep.id } : {}) });
       lastId.current = d.message.id;
       setItems((old) => [...old, d.message]);
     } catch (e: any) {
@@ -282,10 +286,32 @@ export default function ChatThread() {
       }
     } catch (e: any) { Alert.alert('Couldn’t delete', e.message); }
   };
+  const replySel = () => {
+    const m = items.find((x) => sel.has(x.id));
+    if (!m) return;
+    setReplying(m); setEditing(null); setSel(new Set());
+  };
+  const repSel = () => {
+    const m = items.find((x) => sel.has(x.id));
+    if (!m) return;
+    setSel(new Set());
+    Alert.alert(`Report ${other?.name ?? 'this user'}'s message?`, 'Tell us briefly what’s wrong.', [
+      { text: 'Cancel', style: 'cancel' as const },
+      ...['Spam', 'Harassment', 'Unsafe or harmful'].map((reason) => ({
+        text: reason,
+        onPress: async () => {
+          try { await api('report', {}, { type: 'message', id: m.id, reason }); Alert.alert('Report sent', 'Thanks — we’ll review it.'); }
+          catch (e: any) { Alert.alert('Couldn’t report', e.message); }
+        },
+      })),
+    ]);
+  };
 
   const selecting = sel.size > 0;
   const selOne = sel.size === 1 ? items.find((x) => sel.has(x.id)) : undefined;
   const canEditSel = !!selOne && selOne.mine && !selOne.deleted && !!selOne.body;
+  const canReplySel = !!selOne && !selOne.deleted;
+  const canRepSel = !!selOne && !selOne.mine;
 
   const stage = (uri: string, name: string, mime: string, kind: Staged['kind']) =>
     setAtt({ uri, name, mime, kind });
@@ -414,6 +440,16 @@ export default function ChatThread() {
               </Pressable>
               <Text style={s.headTitle}>{sel.size} selected</Text>
               <View style={{ flex: 1 }} />
+              {canReplySel && (
+                <Pressable onPress={replySel} hitSlop={10} style={({ pressed }) => [s.iconBtn, pressed && { opacity: 0.6 }]}>
+                  <Text style={s.menuDots}>↩</Text>
+                </Pressable>
+              )}
+              {canRepSel && (
+                <Pressable onPress={repSel} hitSlop={10} style={({ pressed }) => [s.iconBtn, pressed && { opacity: 0.6 }]}>
+                  <Text style={s.menuDots}>⚑</Text>
+                </Pressable>
+              )}
               {canEditSel && (
                 <Pressable onPress={editSel} hitSlop={10} style={({ pressed }) => [s.iconBtn, pressed && { opacity: 0.6 }]}>
                   <Text style={s.menuDots}>✏️</Text>
@@ -456,6 +492,10 @@ export default function ChatThread() {
           keyExtractor={(r) => r.key}
           contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 10, flexGrow: 1 }}
           onContentSizeChange={() => flat.current?.scrollToEnd({ animated: false })}
+          onScrollToIndexFailed={({ averageItemLength, index }) => {
+            flat.current?.scrollToOffset({ offset: (averageItemLength || 60) * index });
+            setTimeout(() => flat.current?.scrollToIndex({ index, viewPosition: 0.5 }), 100);
+          }}
           ListEmptyComponent={
             <View style={s.empty}>
               <Text style={{ fontSize: 44 }}>👋</Text>
@@ -476,6 +516,19 @@ export default function ChatThread() {
                       <Text style={[s.delTxt, m.mine ? s.mineTxt : s.theirTxt]}>🚫 This message was deleted</Text>
                     ) : (
                       <>
+                        {m.reply && (
+                          <Pressable onPress={() => {
+                            const idx = rows.findIndex((x) => 'msg' in x && x.msg.id === m.reply!.id);
+                            if (idx >= 0) flat.current?.scrollToIndex({ index: idx, viewPosition: 0.5 });
+                          }} style={[s.quote, m.mine ? s.quoteMine : s.quoteTheirs]}>
+                            <Text style={[s.quoteName, m.mine ? s.quoteTxtMine : s.quoteNameTheirs]} numberOfLines={1}>
+                              {m.reply.mine ? 'You' : m.reply.name}
+                            </Text>
+                            <Text style={[s.quoteBody, m.mine ? s.quoteTxtMine : s.quoteBodyTheirs]} numberOfLines={2}>
+                              {m.reply.deleted ? '🚫 deleted' : (m.reply.body || (m.reply.kind === 'image' ? '📷 Photo' : m.reply.kind === 'audio' ? '🎤 Voice note' : m.reply.kind === 'video' ? '🎬 Video' : '📄 File'))}
+                            </Text>
+                          </Pressable>
+                        )}
                         {renderAttachment(m)}
                         {m.body ? <Text style={m.mine ? s.mineTxt : s.theirTxt}>{m.body}</Text> : null}
                       </>
@@ -534,6 +587,23 @@ export default function ChatThread() {
                 <Text style={{ fontSize: 17 }}>🎤</Text>
               </Pressable>
             )}
+          </View>
+        )}
+
+        {replying && (
+          <View style={s.editBar}>
+            <Text style={s.replyArrow}>↩</Text>
+            <View style={{ flex: 1, minWidth: 0, borderLeftWidth: 3, borderLeftColor: C.accent, paddingLeft: 8 }}>
+              <Text numberOfLines={1} style={[s.editTxt, { fontWeight: '700' }]}>
+                {replying.mine ? 'You' : (other?.name ?? 'them')}
+              </Text>
+              <Text numberOfLines={1} style={s.editTxt}>
+                {replying.body || (replying.attKind === 'image' ? '📷 Photo' : replying.attKind === 'audio' ? '🎤 Voice note' : replying.attKind === 'video' ? '🎬 Video' : '📄 File')}
+              </Text>
+            </View>
+            <Pressable onPress={() => setReplying(null)} hitSlop={8}>
+              <Text style={{ color: C.soft, fontSize: 15, fontWeight: '700' }}>✕</Text>
+            </Pressable>
           </View>
         )}
 
@@ -671,6 +741,17 @@ const s = StyleSheet.create({
     backgroundColor: '#eee9db', borderRadius: 12,
   },
   editTxt: { color: C.ink, fontSize: 13, fontWeight: '600' },
+  replyArrow: { color: C.accent, fontSize: 18, fontWeight: '700', marginRight: 8 },
+  quote: {
+    borderLeftWidth: 3, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5, marginBottom: 5,
+  },
+  quoteMine: { borderLeftColor: '#f4ab77', backgroundColor: 'rgba(0,0,0,.18)' },
+  quoteTheirs: { borderLeftColor: C.accent, backgroundColor: 'rgba(212,92,54,.09)' },
+  quoteName: { fontSize: 12.5, fontWeight: '700' },
+  quoteNameTheirs: { color: C.accent },
+  quoteTxtMine: { color: 'rgba(255,255,255,.85)' },
+  quoteBody: { fontSize: 13, lineHeight: 17 },
+  quoteBodyTheirs: { color: C.ink },
   bubbleDel: { opacity: 0.75 },
   delTxt: { fontStyle: 'italic', fontSize: 14.5 },
   viewerBg: { flex: 1, backgroundColor: 'rgba(10,14,12,0.94)', justifyContent: 'center' },
