@@ -158,6 +158,7 @@ site_header();
       <button type="button" class="icon-btn" data-pop-btn="#emojipop" title="Add an emoji" aria-label="Emoji" aria-haspopup="dialog">😊</button>
       <button type="button" class="icon-btn" id="micbtn" title="Record a voice note" aria-label="Record a voice note">🎤</button>
       <span class="attach-chip" id="attachchip" hidden></span>
+      <span class="attach-prev" id="attachprev" hidden></span>
       <span class="attach-chip" id="editchip" hidden>✏️ Editing message <button type="button" id="editcancel" title="Cancel edit">✕</button></span>
       <label class="once-toggle" id="oncetoggle" hidden><input type="checkbox" name="view_once" value="1"> 🔥 view once</label>
       <input name="body" id="msgbody" autocomplete="off" maxlength="1000" placeholder="Write a message…">
@@ -401,7 +402,7 @@ site_header();
       .then(function(r){return r.json()})
       .then(function(j){
         btn.disabled=false;
-        if(j.ok&&j.message){add(j.message);last=+j.message.id;inp.value='';fileInp.value='';chip.hidden=true;syncOnce();inp.focus();}
+        if(j.ok&&j.message){add(j.message);last=+j.message.id;inp.value='';fileInp.value='';chip.hidden=true;syncOnce();syncPrev();inp.focus();}
         else if(j.error)toast(j.error,true);
       })
       .catch(function(){btn.disabled=false;toast('Could not send — try again',true);});
@@ -416,10 +417,25 @@ site_header();
     attpop.hidden=true;
     fileInp2.click();
   });
+  // staged media preview — audio/video get an inline player before send
+  var prevBox=document.getElementById('attachprev'),prevUrl=null;
+  function syncPrev(){
+    if(prevUrl){URL.revokeObjectURL(prevUrl);prevUrl=null;}
+    prevBox.hidden=true;prevBox.innerHTML='';
+    var f=fileInp2.files[0];if(!f)return;
+    var t=f.type||'';
+    if(t.startsWith('audio/')||t.startsWith('video/')){
+      prevUrl=URL.createObjectURL(f);
+      var el=document.createElement(t.startsWith('audio/')?'audio':'video');
+      el.controls=true;el.src=prevUrl;
+      el.className=t.startsWith('audio/')?'attach-prev-a':'attach-prev-v';
+      prevBox.appendChild(el);prevBox.hidden=false;
+    }
+  }
   fileInp2.addEventListener('change',function(){
     chip2.hidden=!this.files.length;
     if(this.files.length)chip2.textContent='📎 '+this.files[0].name;
-    syncOnce();
+    syncOnce();syncPrev();
   });
   // view-once toggle only makes sense for image/audio/video attachments
   var oncetoggle=document.getElementById('oncetoggle');
