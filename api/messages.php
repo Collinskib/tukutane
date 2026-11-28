@@ -77,7 +77,7 @@ echo json_encode(['typing' => peer_typing((int) $conv['id'], $otherId),
     'updates' => conv_updates((int) $conv['id']),
     'messages' => array_map(fn($m) => [
     'id' => (int) $m['id'], 'sender_id' => (int) $m['sender_id'],
-    'body' => $m['body'], 'time' => date('g:i A', strtotime($m['created_at'])),
+    'body' => $m['body'], 'time' => date('g:i A', strtotime((string) $m['created_at']) ?: time()),
     'attachment' => $m['attachment'], 'attachment_name' => $m['attachment_name'],
     'attachment_kind' => $m['attachment_kind'],
     'view_once' => (int) ($m['view_once'] ?? 0), 'consumed_at' => $m['consumed_at'] ?? null,

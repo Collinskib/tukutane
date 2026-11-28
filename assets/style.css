@@ -187,7 +187,7 @@ a.brand{text-decoration:none}
 .share-row{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
 
 /* ============ messaging ============ */
-.chat-layout{display:grid;grid-template-columns:300px 1fr;gap:0;background:var(--card);border:1px solid var(--line-soft);border-radius:var(--r-card);overflow:hidden;height:min(72vh,640px)}
+.chat-layout{display:grid;grid-template-columns:300px 1fr;grid-template-rows:minmax(0,1fr);gap:0;background:var(--card);border:1px solid var(--line-soft);border-radius:var(--r-card);overflow:hidden;height:min(72vh,640px)}
 .conv-list{border-right:1px solid var(--line-soft);overflow-y:auto;overscroll-behavior:contain}
 .conv-list a{display:flex;gap:10px;padding:13px 14px;text-decoration:none;color:inherit;border-bottom:1px solid var(--line-soft);align-items:center;transition:background var(--dur-fast)}
 .conv-list a.on,.conv-list a:hover{background:var(--bg)}

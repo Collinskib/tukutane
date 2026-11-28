@@ -68,7 +68,7 @@ site_header();
   <a href="event.php?id=<?= (int) $g['id'] ?>#chat">
     <span class="avatar ph" aria-label="<?= e($g['title']) ?>">🎉</span>
     <span class="who"><b><?= e($g['title']) ?></b>
-      <small><?= (int) $g['creator_id'] === $uid ? 'You host · ' : '' ?><?= e($g['last_msg'] ? mb_strimwidth($g['last_msg'], 0, 40, '…') : 'Event ' . date('j M', strtotime($g['event_at']))) ?></small></span>
+      <small><?= (int) $g['creator_id'] === $uid ? 'You host · ' : '' ?><?= e($g['last_msg'] ? mb_strimwidth($g['last_msg'], 0, 40, '…') : 'Event ' . date('j M', strtotime((string) $g['event_at']) ?: time())) ?></small></span>
     <?php if ($g['unread']): ?><span class="unread"><?= (int) $g['unread'] ?></span><?php endif; ?>
     <?php if ($g['muted']): ?><small title="Muted">🔇</small><?php endif; ?>
   </a>
@@ -112,7 +112,7 @@ site_header();
       <div class="bubble <?= $mMine ? 'me' : 'them' ?><?= $mDel ? ' deleted' : '' ?>" data-mid="<?= (int) $m['id'] ?>">
         <?php if ($mDel): ?>
           <span class="msg-del">🚫 This message was deleted</span>
-          <small><?= e(date('g:i A', strtotime($m['created_at']))) ?></small>
+          <small><?= e(date('g:i A', strtotime((string) $m['created_at']) ?: time())) ?></small>
         <?php else: ?>
         <?php if ($mMine): ?>
         <div class="msgmenu"><button type="button" class="msg-op" aria-label="Message options" title="Options">⋮</button>
@@ -142,7 +142,7 @@ site_header();
         <?php elseif ($m['attachment']): ?>
         <a class="attach-file" href="uploads/<?= e($m['attachment']) ?>" target="_blank" download="<?= e($m['attachment_name'] ?? 'file') ?>">📄 <?= e($m['attachment_name'] ?? 'attachment') ?></a>
         <?php endif; ?>
-        <span class="msg-text"><?= nl2br(e($m['body'])) ?></span><small><?= e(date('g:i A', strtotime($m['created_at']))) ?><?php if (!empty($m['edited_at'] ?? null)): ?><em class="edited-mark">edited</em><?php endif; ?><?php if ($mMine): ?><?php $st = !empty($m['read_at']) ? 'read' : (!empty($m['delivered_at'] ?? null) ? 'delivered' : 'sent'); ?><span class="tick <?= $st === 'read' ? 'read' : '' ?>" title="<?= $st ?>"><?= $st === 'sent' ? '✓' : '✓✓' ?></span><?php else: ?><button class="msg-flag" type="button" data-dialog="#reportdlg" data-report-msg="<?= (int) $m['id'] ?>" title="Report this message">⚑</button><?php endif; ?></small>
+        <span class="msg-text"><?= nl2br(e($m['body'])) ?></span><small><?= e(date('g:i A', strtotime((string) $m['created_at']) ?: time())) ?><?php if (!empty($m['edited_at'] ?? null)): ?><em class="edited-mark">edited</em><?php endif; ?><?php if ($mMine): ?><?php $st = !empty($m['read_at']) ? 'read' : (!empty($m['delivered_at'] ?? null) ? 'delivered' : 'sent'); ?><span class="tick <?= $st === 'read' ? 'read' : '' ?>" title="<?= $st ?>"><?= $st === 'sent' ? '✓' : '✓✓' ?></span><?php else: ?><button class="msg-flag" type="button" data-dialog="#reportdlg" data-report-msg="<?= (int) $m['id'] ?>" title="Report this message">⚑</button><?php endif; ?></small>
         <?php endif; ?>
       </div>
       <?php endforeach; ?>

@@ -197,7 +197,7 @@ function msg_out(array $m, int $me): array {
         'id' => (int) $m['id'], 'conv' => (int) ($m['conversation_id'] ?? 0),
         'mine' => (int) $m['sender_id'] === $me,
         'body' => $m['body'], 'at' => $m['created_at'] ?? '',
-        'time' => isset($m['created_at']) ? date('g:i A', strtotime($m['created_at'])) : '',
+        'time' => isset($m['created_at']) ? date('g:i A', strtotime((string) $m['created_at']) ?: time()) : '',
         'name' => $m['name'] ?? ($m['sender_name'] ?? ''),
         'photo' => $m['photo'] ?? ($m['sender_photo'] ?? ''),
         'att' => $m['attachment'] ?? null, 'attName' => $m['attachment_name'] ?? null,
