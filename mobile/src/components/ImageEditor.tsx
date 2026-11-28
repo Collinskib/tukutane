@@ -8,11 +8,22 @@ import Svg, { Polyline } from 'react-native-svg';
 import { C } from '../lib/theme';
 
 type Pt = { x: number; y: number };
-type Stroke = { pts: Pt[] };
+type Stroke = { pts: Pt[]; color: string };
 type Rect = { x: number; y: number; w: number; h: number };
 
 // Editor canvas is a fixed-height stage; the image is letterboxed inside it.
 const STAGE_H = 380;
+
+// Highlighter palette — semi-transparent so the photo shows through.
+const HL_COLORS = [
+  'rgba(255,205,60,0.5)',   // yellow
+  'rgba(244,120,50,0.55)',  // orange
+  'rgba(226,80,70,0.5)',    // red
+  'rgba(240,110,180,0.5)',  // pink
+  'rgba(80,190,120,0.5)',   // green
+  'rgba(100,160,255,0.5)',  // blue
+  'rgba(255,255,255,0.55)', // white
+];
 
 function clamp(v: number, lo: number, hi: number) { return Math.max(lo, Math.min(hi, v)); }
 
@@ -50,6 +61,7 @@ function EditorInner({ uri, onDone, onCancel }: {
   const cropStart = useRef<Rect | null>(null);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [live, setLive] = useState<Pt[]>([]);
+  const [color, setColor] = useState(HL_COLORS[0]);
   const [busy, setBusy] = useState(false);
   const stage = useRef<any>(null);
   const [measured, setMeasured] = useState(false);
@@ -118,7 +130,7 @@ function EditorInner({ uri, onDone, onCancel }: {
       setLive((p) => [...p, { x: locationX, y: locationY }]);
     },
     onPanResponderRelease: () => {
-      setLive((p) => { if (p.length > 1) setStrokes((st) => [...st, { pts: p }]); return []; });
+      setLive((p) => { if (p.length > 1) setStrokes((st) => [...st, { pts: p, color }]); return []; });
     },
   });
 
@@ -159,9 +171,9 @@ function EditorInner({ uri, onDone, onCancel }: {
 
         {mode === 'draw' && (
           <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
-            {[...strokes.map((st) => st.pts), live].map((pts, i) => (
-              <Polyline key={i} points={pts.map((p) => `${p.x},${p.y}`).join(' ')}
-                fill="none" stroke="rgba(255,205,60,0.5)" strokeWidth={16}
+            {[...strokes, live.length ? { pts: live, color } : null].filter(Boolean).map((st, i) => (
+              <Polyline key={i} points={st!.pts.map((p) => `${p.x},${p.y}`).join(' ')}
+                fill="none" stroke={st!.color} strokeWidth={16}
                 strokeLinecap="round" strokeLinejoin="round" />
             ))}
           </Svg>
@@ -194,11 +206,19 @@ function EditorInner({ uri, onDone, onCancel }: {
           <Pressable onPress={applyCrop} style={[s.tool, s.toolGo]}><Text style={s.toolTxt}>Apply crop</Text></Pressable>
         </View>
       ) : mode === 'draw' ? (
-        <View style={s.tools}>
-          <Pressable onPress={() => setStrokes((st) => st.slice(0, -1))} style={s.tool}><Text style={s.toolTxt}>Undo stroke</Text></Pressable>
-          <Pressable onPress={() => { setStrokes([]); setMode('none'); }} style={s.tool}><Text style={s.toolTxt}>Cancel</Text></Pressable>
-          <Pressable onPress={bakeDraw} style={[s.tool, s.toolGo]}><Text style={s.toolTxt}>Apply</Text></Pressable>
-        </View>
+        <>
+          <View style={s.swatches}>
+            {HL_COLORS.map((c) => (
+              <Pressable key={c} onPress={() => setColor(c)}
+                style={[s.swatch, { backgroundColor: c }, color === c && s.swatchOn]} />
+            ))}
+          </View>
+          <View style={s.tools}>
+            <Pressable onPress={() => setStrokes((st) => st.slice(0, -1))} disabled={!strokes.length} style={[s.tool, !strokes.length && { opacity: 0.4 }]}><Text style={s.toolTxt}>Undo stroke</Text></Pressable>
+            <Pressable onPress={() => { setStrokes([]); setMode('none'); }} style={s.tool}><Text style={s.toolTxt}>Cancel</Text></Pressable>
+            <Pressable onPress={bakeDraw} style={[s.tool, s.toolGo]}><Text style={s.toolTxt}>Apply</Text></Pressable>
+          </View>
+        </>
       ) : (
         <View style={s.tools}>
           <Pressable onPress={enterCrop} style={s.tool}><Text style={s.toolTxt}>✂ Crop</Text></Pressable>
@@ -223,6 +243,9 @@ const s = StyleSheet.create({
   frame: { position: 'absolute', borderWidth: 1.5, borderColor: '#fff' },
   corner: { position: 'absolute', width: 32, height: 32, borderRadius: 16, backgroundColor: '#fff', borderWidth: 2, borderColor: C.accent },
   busy: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,.35)' },
+  swatches: { flexDirection: 'row', justifyContent: 'center', gap: 12, paddingTop: 16 },
+  swatch: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: 'rgba(255,255,255,0.35)' },
+  swatchOn: { borderColor: '#fff', transform: [{ scale: 1.15 }] },
   tools: { flexDirection: 'row', justifyContent: 'center', gap: 12, padding: 18 },
   tool: { paddingVertical: 12, paddingHorizontal: 18, borderRadius: 99, backgroundColor: 'rgba(255,255,255,0.12)' },
   toolGo: { backgroundColor: C.accent },
