@@ -45,7 +45,7 @@ $tab   = ($_GET['tab'] ?? '') === 'groups' ? 'groups' : 'chats';
 $convs = my_conversations($uid);
 $eventChats = my_event_chats($uid);
 if ($conv) mark_conversation_read((int) $conv['id'], $uid);
-$messages = $conv ? messages_since((int) $conv['id'], 0, 80) : [];
+$messages = $conv ? messages_since((int) $conv['id'], 0, 80, $uid) : [];
 $convMuted = $conv ? conversation_muted((int) $conv['id'], $uid) : false;
 
 page_head($other ? 'Chat with ' . $other['name'] : 'Messages', '', 'chatpage');

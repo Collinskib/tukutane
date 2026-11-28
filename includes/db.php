@@ -654,9 +654,12 @@ function my_conversations(int $me): array {
     $stmt = db()->prepare(
         'SELECT c.id, c.last_message_at,
                 u.id AS other_id, u.name AS other_name, u.photo AS other_photo,
-                (SELECT m.body FROM messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_msg,
+                (SELECT m.body FROM messages m WHERE m.conversation_id = c.id
+                  AND NOT FIND_IN_SET(:me6, IFNULL(m.hidden_for, ""))
+                  ORDER BY m.id DESC LIMIT 1) AS last_msg,
                 (SELECT COUNT(*) FROM messages m2 WHERE m2.conversation_id = c.id
-                  AND m2.sender_id != :me1 AND m2.read_at IS NULL) AS unread,
+                  AND m2.sender_id != :me1 AND m2.read_at IS NULL
+                  AND NOT FIND_IN_SET(:me7, IFNULL(m2.hidden_for, ""))) AS unread,
                 COALESCE(cs.muted, 0) AS muted
          FROM conversations c
          JOIN users u ON u.id = IF(c.user_one = :me2, c.user_two, c.user_one)
@@ -664,17 +667,21 @@ function my_conversations(int $me): array {
          WHERE c.user_one = :me4 OR c.user_two = :me5
          ORDER BY c.last_message_at DESC'
     );
-    $stmt->execute([':me1' => $me, ':me2' => $me, ':me3' => $me, ':me4' => $me, ':me5' => $me]);
+    $stmt->execute([':me1' => $me, ':me2' => $me, ':me3' => $me, ':me4' => $me, ':me5' => $me,
+                    ':me6' => $me, ':me7' => $me]);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
-function messages_since(int $convId, int $afterId = 0, int $limit = 60): array {
-    $stmt = db()->prepare(
-        'SELECT m.*, u.name, u.photo FROM messages m
-         JOIN users u ON u.id = m.sender_id
-         WHERE m.conversation_id = :c AND m.id > :a ORDER BY m.id DESC LIMIT ' . (int) $limit
-    );
-    $stmt->execute([':c' => $convId, ':a' => $afterId]);
+function messages_since(int $convId, int $afterId = 0, int $limit = 60, int $me = 0): array {
+    $sql = 'SELECT m.*, u.name, u.photo FROM messages m
+            JOIN users u ON u.id = m.sender_id
+            WHERE m.conversation_id = :c AND m.id > :a';
+    if ($me) $sql .= ' AND NOT FIND_IN_SET(:me, IFNULL(m.hidden_for, ""))';
+    $sql .= ' ORDER BY m.id DESC LIMIT ' . (int) $limit;
+    $stmt = db()->prepare($sql);
+    $args = [':c' => $convId, ':a' => $afterId];
+    if ($me) $args[':me'] = $me;
+    $stmt->execute($args);
     return array_reverse($stmt->fetchAll(PDO::FETCH_ASSOC));
 }
 
@@ -757,6 +764,40 @@ function delete_message(int $mid, int $me): bool {
                            WHERE id = :i AND sender_id = :s AND deleted_at IS NULL');
     $stmt->execute([':i' => $mid, ':s' => $me]);
     return $stmt->rowCount() > 0;
+}
+
+// "Delete for me" — per-user hide list on the row; invisible to the hider's
+// fetches, untouched for everyone else. Returns the ids now hidden for $me.
+function hide_messages_for_me(int $me, int $convId, array $ids): array {
+    $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+    if (!$ids) return [];
+    $in = implode(',', $ids);
+    db()->prepare("UPDATE messages SET hidden_for = CONCAT_WS(',', hidden_for, :me)
+                   WHERE conversation_id = :c AND id IN ($in)
+                     AND NOT FIND_IN_SET(:me2, IFNULL(hidden_for, ''))")
+        ->execute([':me' => $me, ':c' => $convId, ':me2' => $me]);
+    $s = db()->prepare("SELECT id FROM messages WHERE conversation_id = :c AND id IN ($in)
+                        AND FIND_IN_SET(:m, IFNULL(hidden_for, ''))");
+    $s->execute([':c' => $convId, ':m' => $me]);
+    return array_map('intval', $s->fetchAll(PDO::FETCH_COLUMN));
+}
+
+// "Delete for everyone" — own messages only; row stays, content clears.
+// Returns the ids actually deleted.
+function delete_messages_for_everyone(int $me, int $convId, array $ids): array {
+    $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+    if (!$ids) return [];
+    $in = implode(',', $ids);
+    db()->prepare("UPDATE messages
+                   SET deleted_at = NOW(), body = '', attachment = NULL,
+                       attachment_name = NULL, attachment_kind = NULL, view_once = 0
+                   WHERE conversation_id = :c AND sender_id = :s
+                     AND deleted_at IS NULL AND id IN ($in)")
+        ->execute([':c' => $convId, ':s' => $me]);
+    $s = db()->prepare("SELECT id FROM messages WHERE conversation_id = :c
+                        AND id IN ($in) AND deleted_at IS NOT NULL AND sender_id = :s");
+    $s->execute([':c' => $convId, ':s' => $me]);
+    return array_map('intval', $s->fetchAll(PDO::FETCH_COLUMN));
 }
 
 function mark_conversation_read(int $convId, int $me): void {
@@ -1156,11 +1197,16 @@ function can_event_chat(array $ev, int $uid): bool {
     return (bool) $stmt->fetchColumn();
 }
 
-function event_messages(int $gid, int $after = 0, int $limit = 60): array {
-    $stmt = db()->prepare('SELECT m.*, u.name AS sender_name, u.photo AS sender_photo
-                           FROM event_messages m JOIN users u ON u.id = m.sender_id
-                           WHERE m.gathering_id = :g AND m.id > :a ORDER BY m.id LIMIT ' . (int) $limit);
-    $stmt->execute([':g' => $gid, ':a' => $after]);
+function event_messages(int $gid, int $after = 0, int $limit = 60, int $me = 0): array {
+    $sql = 'SELECT m.*, u.name AS sender_name, u.photo AS sender_photo
+            FROM event_messages m JOIN users u ON u.id = m.sender_id
+            WHERE m.gathering_id = :g AND m.id > :a';
+    if ($me) $sql .= ' AND NOT FIND_IN_SET(:me, IFNULL(m.hidden_for, ""))';
+    $sql .= ' ORDER BY m.id LIMIT ' . (int) $limit;
+    $stmt = db()->prepare($sql);
+    $args = [':g' => $gid, ':a' => $after];
+    if ($me) $args[':me'] = $me;
+    $stmt->execute($args);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
@@ -1185,6 +1231,62 @@ function event_chat_send(int $gid, int $uid, string $body): int {
     db()->prepare('INSERT INTO event_messages (gathering_id, sender_id, body) VALUES (:g, :u, :b)')
         ->execute([':g' => $gid, ':u' => $uid, ':b' => mb_substr($body, 0, 1000)]);
     return (int) db()->lastInsertId();
+}
+
+// Same edit/delete/hide semantics as 1:1 messages. Delete-for-everyone in a
+// group chat is allowed for the sender or the event host (moderation).
+function event_edit_message(int $mid, int $me, string $body): bool {
+    $stmt = db()->prepare('UPDATE event_messages SET body = :b, edited_at = NOW()
+                           WHERE id = :i AND sender_id = :s AND deleted_at IS NULL');
+    $stmt->execute([':b' => mb_substr(trim($body), 0, 1000), ':i' => $mid, ':s' => $me]);
+    return $stmt->rowCount() > 0;
+}
+
+function event_delete_messages(int $gid, int $me, bool $isHost, array $ids): array {
+    $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+    if (!$ids) return [];
+    $in = implode(',', $ids);
+    $who = $isHost ? '' : ' AND sender_id = :s';
+    db()->prepare("UPDATE event_messages SET deleted_at = NOW(), body = '', pinned = 0
+                   WHERE gathering_id = :g AND deleted_at IS NULL AND id IN ($in)$who")
+        ->execute($isHost ? [':g' => $gid] : [':g' => $gid, ':s' => $me]);
+    $s = db()->prepare("SELECT id FROM event_messages WHERE gathering_id = :g
+                        AND id IN ($in) AND deleted_at IS NOT NULL");
+    $s->execute([':g' => $gid]);
+    return array_map('intval', $s->fetchAll(PDO::FETCH_COLUMN));
+}
+
+function event_hide_messages(int $gid, int $me, array $ids): array {
+    $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+    if (!$ids) return [];
+    $in = implode(',', $ids);
+    db()->prepare("UPDATE event_messages SET hidden_for = CONCAT_WS(',', hidden_for, :me)
+                   WHERE gathering_id = :g AND id IN ($in)
+                     AND NOT FIND_IN_SET(:me2, IFNULL(hidden_for, ''))")
+        ->execute([':me' => $me, ':g' => $gid, ':me2' => $me]);
+    $s = db()->prepare("SELECT id FROM event_messages WHERE gathering_id = :g AND id IN ($in)
+                        AND FIND_IN_SET(:m, IFNULL(hidden_for, ''))");
+    $s->execute([':g' => $gid, ':m' => $me]);
+    return array_map('intval', $s->fetchAll(PDO::FETCH_COLUMN));
+}
+
+// id → {sender, edited, deleted, body} so polls reflect edits/deletes on
+// already-rendered bubbles, same contract as conv_updates().
+function event_conv_updates(int $gid, int $limit = 40): array {
+    $stmt = db()->prepare('SELECT id, sender_id, body, edited_at, deleted_at
+                           FROM event_messages WHERE gathering_id = :g
+                           ORDER BY id DESC LIMIT ' . (int) $limit);
+    $stmt->execute([':g' => $gid]);
+    $out = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $out[(int) $r['id']] = [
+            'sender'  => (int) $r['sender_id'],
+            'edited'  => !empty($r['edited_at']),
+            'deleted' => !empty($r['deleted_at']),
+            'body'    => $r['deleted_at'] ? '' : $r['body'],
+        ];
+    }
+    return $out;
 }
 
 function event_chat_muted(int $gid, int $uid): bool {
@@ -1220,18 +1322,22 @@ function event_chat_audience(int $gid, int $except): array {
 function my_event_chats(int $uid): array {
     $stmt = db()->prepare(
         'SELECT g.id, g.title, g.event_at, g.cover, g.creator_id,
-                (SELECT m.body FROM event_messages m WHERE m.gathering_id = g.id ORDER BY m.id DESC LIMIT 1) AS last_msg,
+                (SELECT m.body FROM event_messages m WHERE m.gathering_id = g.id
+                  AND NOT FIND_IN_SET(:u5, IFNULL(m.hidden_for, ""))
+                  ORDER BY m.id DESC LIMIT 1) AS last_msg,
                 (SELECT MAX(m.id) FROM event_messages m WHERE m.gathering_id = g.id) AS last_id,
                 (SELECT COUNT(*) FROM event_messages m
                   WHERE m.gathering_id = g.id AND m.sender_id != :us
-                    AND m.id > COALESCE(s.last_read_id, 0)) AS unread,
+                    AND m.id > COALESCE(s.last_read_id, 0)
+                    AND NOT FIND_IN_SET(:u6, IFNULL(m.hidden_for, ""))) AS unread,
                 COALESCE(s.muted, 0) AS muted
          FROM gatherings g
          LEFT JOIN event_chat_state s ON s.gathering_id = g.id AND s.user_id = :u
          WHERE (g.creator_id = :u2 OR EXISTS(SELECT 1 FROM rsvps r WHERE r.gathering_id = g.id AND r.user_id = :u3))
            AND NOT EXISTS(SELECT 1 FROM blocks b WHERE b.blocker_id = g.creator_id AND b.blocked_id = :u4)
          ORDER BY (last_id IS NULL), last_id DESC');
-    $stmt->execute([':u' => $uid, ':u2' => $uid, ':u3' => $uid, ':u4' => $uid, ':us' => $uid]);
+    $stmt->execute([':u' => $uid, ':u2' => $uid, ':u3' => $uid, ':u4' => $uid, ':us' => $uid,
+                    ':u5' => $uid, ':u6' => $uid]);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 

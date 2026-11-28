@@ -178,6 +178,7 @@ export default function ChatThread() {
   const [recSecs, setRecSecs] = useState(0);
   const [viewer, setViewer] = useState<string | null>(null);
   const [editing, setEditing] = useState<Msg | null>(null);
+  const [sel, setSel] = useState<Set<number>>(new Set());
   const [editorOpen, setEditorOpen] = useState(false);
   const lastId = useRef(0);
   const flat = useRef<FlatList>(null);
@@ -247,29 +248,44 @@ export default function ChatThread() {
     }
   };
 
-  const msgOps = (m: Msg) => {
-    if (!m.mine || m.deleted) return;
-    Alert.alert('Message', '', [
-      ...(m.body ? [{ text: '✏️  Edit', onPress: () => { setEditing(m); setBody(m.body); } }] : []),
-      {
-        text: '🗑  Delete', style: 'destructive' as const,
-        onPress: () => Alert.alert('Delete this message?', 'It will be removed for everyone.', [
-          { text: 'Cancel', style: 'cancel' as const },
-          {
-            text: 'Delete', style: 'destructive' as const,
-            onPress: async () => {
-              try {
-                await api('messages', {}, { conv: Number(id), do: 'delete', id: m.id });
-                setItems((old) => old.map((x) => x.id === m.id
-                  ? { ...x, deleted: true, body: '', att: undefined, attKind: undefined } : x));
-              } catch (e: any) { Alert.alert('Couldn’t delete', e.message); }
-            },
-          },
-        ]),
-      },
+  const toggleSel = (m: Msg) => setSel((old) => {
+    const next = new Set(old);
+    if (next.has(m.id)) next.delete(m.id); else next.add(m.id);
+    return next;
+  });
+  const editSel = () => {
+    const m = items.find((x) => sel.has(x.id));
+    if (!m) return;
+    setEditing(m); setBody(m.body); setSel(new Set());
+  };
+  const delSel = () => {
+    const chosen = items.filter((m) => sel.has(m.id));
+    const allMine = chosen.length > 0 && chosen.every((m) => m.mine && !m.deleted);
+    const n = sel.size;
+    Alert.alert(`Delete ${n} message${n === 1 ? '' : 's'}?`, '', [
       { text: 'Cancel', style: 'cancel' as const },
+      { text: 'Delete for me', onPress: () => delSelGo('me') },
+      ...(allMine ? [{ text: 'Delete for everyone', style: 'destructive' as const, onPress: () => delSelGo('everyone') }] : []),
     ]);
   };
+  const delSelGo = async (forWhom: 'me' | 'everyone') => {
+    const ids = [...sel]; setSel(new Set());
+    try {
+      const d = await api('messages', {}, { conv: Number(id), do: 'delete', for: forWhom, ids: ids.join(',') });
+      if (forWhom === 'me') {
+        const gone = new Set<number>(d.hidden ?? ids);
+        setItems((old) => old.filter((m) => !gone.has(m.id)));
+      } else {
+        const gone = new Set<number>(d.deleted ?? []);
+        setItems((old) => old.map((m) => gone.has(m.id)
+          ? { ...m, deleted: true, body: '', att: undefined, attKind: undefined } : m));
+      }
+    } catch (e: any) { Alert.alert('Couldn’t delete', e.message); }
+  };
+
+  const selecting = sel.size > 0;
+  const selOne = sel.size === 1 ? items.find((x) => sel.has(x.id)) : undefined;
+  const canEditSel = !!selOne && selOne.mine && !selOne.deleted && !!selOne.body;
 
   const stage = (uri: string, name: string, mime: string, kind: Staged['kind']) =>
     setAtt({ uri, name, mime, kind });
@@ -391,28 +407,48 @@ export default function ChatThread() {
           doesn't double-adjust on standalone; Expo Go relies on it fully. */}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={s.head}>
-          <Pressable onPress={() => router.back()} hitSlop={10} style={({ pressed }) => [s.iconBtn, pressed && { opacity: 0.6 }]}>
-            <Text style={s.back}>‹</Text>
-          </Pressable>
-          {other && (
-            <Pressable style={({ pressed }) => [s.who, pressed && { opacity: 0.75 }]} onPress={() => router.push(`/user/${other.id}`)}>
-              <View>
-                <Avatar photo={other.photo} name={other.name} size={38} />
-                {sub.live && <View style={s.onlineDot} />}
-              </View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text numberOfLines={1} style={s.headTitle}>{other.name}</Text>
-                {!!sub.text && (
-                  <Text numberOfLines={1} style={[s.presence, sub.live && { color: C.green }]}>
-                    {muted ? `🔇 ${sub.text}` : sub.text}
-                  </Text>
-                )}
-              </View>
-            </Pressable>
+          {selecting ? (
+            <>
+              <Pressable onPress={() => setSel(new Set())} hitSlop={10} style={({ pressed }) => [s.iconBtn, pressed && { opacity: 0.6 }]}>
+                <Text style={s.back}>✕</Text>
+              </Pressable>
+              <Text style={s.headTitle}>{sel.size} selected</Text>
+              <View style={{ flex: 1 }} />
+              {canEditSel && (
+                <Pressable onPress={editSel} hitSlop={10} style={({ pressed }) => [s.iconBtn, pressed && { opacity: 0.6 }]}>
+                  <Text style={s.menuDots}>✏️</Text>
+                </Pressable>
+              )}
+              <Pressable onPress={delSel} hitSlop={10} style={({ pressed }) => [s.iconBtn, pressed && { opacity: 0.6 }]}>
+                <Text style={s.menuDots}>🗑</Text>
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <Pressable onPress={() => router.back()} hitSlop={10} style={({ pressed }) => [s.iconBtn, pressed && { opacity: 0.6 }]}>
+                <Text style={s.back}>‹</Text>
+              </Pressable>
+              {other && (
+                <Pressable style={({ pressed }) => [s.who, pressed && { opacity: 0.75 }]} onPress={() => router.push(`/user/${other.id}`)}>
+                  <View>
+                    <Avatar photo={other.photo} name={other.name} size={38} />
+                    {sub.live && <View style={s.onlineDot} />}
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text numberOfLines={1} style={s.headTitle}>{other.name}</Text>
+                    {!!sub.text && (
+                      <Text numberOfLines={1} style={[s.presence, sub.live && { color: C.green }]}>
+                        {muted ? `🔇 ${sub.text}` : sub.text}
+                      </Text>
+                    )}
+                  </View>
+                </Pressable>
+              )}
+              <Pressable onPress={menu} hitSlop={10} style={({ pressed }) => [s.iconBtn, pressed && { opacity: 0.6 }]}>
+                <Text style={s.menuDots}>⋮</Text>
+              </Pressable>
+            </>
           )}
-          <Pressable onPress={menu} hitSlop={10} style={({ pressed }) => [s.iconBtn, pressed && { opacity: 0.6 }]}>
-            <Text style={s.menuDots}>⋮</Text>
-          </Pressable>
         </View>
 
         <FlatList
@@ -430,8 +466,11 @@ export default function ChatThread() {
             if ('sep' in r) return <View style={s.dayWrap}><Text style={s.day}>{r.sep}</Text></View>;
             const m = r.msg;
             return (
-              <View style={[s.row, m.mine && { justifyContent: 'flex-end' }, r.last ? { marginBottom: 8 } : { marginBottom: 2 }]}>
-                <Pressable onLongPress={() => msgOps(m)} delayLongPress={350}>
+              <View style={[s.row, m.mine && { justifyContent: 'flex-end' }, r.last ? { marginBottom: 8 } : { marginBottom: 2 }, sel.has(m.id) && s.rowSel]}>
+                <Pressable
+                  onLongPress={() => { if (!selecting) setSel(new Set([m.id])); }}
+                  onPress={() => { if (selecting) toggleSel(m); }}
+                  delayLongPress={350}>
                   <View style={[s.bubble, m.mine ? s.mine : s.theirs, r.last && (m.mine ? s.mineTail : s.theirsTail), m.deleted && s.bubbleDel]}>
                     {m.deleted ? (
                       <Text style={[s.delTxt, m.mine ? s.mineTxt : s.theirTxt]}>🚫 This message was deleted</Text>
@@ -583,6 +622,7 @@ const s = StyleSheet.create({
     borderRadius: 99, paddingHorizontal: 12, paddingVertical: 4, overflow: 'hidden',
   },
   row: { flexDirection: 'row' },
+  rowSel: { backgroundColor: C.accent + '1f', borderRadius: 14 },
   bubble: { maxWidth: '78%', borderRadius: 18, paddingHorizontal: 11, paddingTop: 8, paddingBottom: 6 },
   mine: { backgroundColor: C.green },
   theirs: { backgroundColor: C.card, borderWidth: 1, borderColor: '#e4e6db' },

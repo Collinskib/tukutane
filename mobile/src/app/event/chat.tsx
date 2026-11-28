@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { api } from '../../lib/api';
 import { Avatar, Screen } from '../../components/ui';
 import { C } from '../../lib/theme';
 
-type Msg = { id: number; mine: boolean; body: string; time: string; name: string; photo: string; pinned: boolean; host?: boolean };
+type Msg = { id: number; mine: boolean; body: string; time: string; name: string; photo: string; pinned: boolean; host?: boolean; edited?: boolean; deleted?: boolean };
 
 export default function EventChat() {
   const { id, title } = useLocalSearchParams<{ id: string; title?: string }>();
@@ -15,6 +15,8 @@ export default function EventChat() {
   const [muted, setMuted] = useState(false);
   const [body, setBody] = useState('');
   const [isHost, setIsHost] = useState(false);
+  const [sel, setSel] = useState<Set<number>>(new Set());
+  const [editing, setEditing] = useState<Msg | null>(null);
   const lastId = useRef(0);
 
   const load = useCallback(async () => {
@@ -22,7 +24,22 @@ export default function EventChat() {
       const d = await api('event-chat', { id, after: lastId.current });
       if (d.items.length) {
         lastId.current = d.items[d.items.length - 1].id;
-        setItems((old) => [...old, ...d.items]);
+        setItems((old) => {
+          const seen = new Set(old.map((m) => m.id));
+          const fresh = d.items.filter((m: any) => !seen.has(m.id));
+          return fresh.length ? [...old, ...fresh] : old;
+        });
+      }
+      // Reflect edits/deletes on already-rendered bubbles (same contract as DMs).
+      if (d.updates) {
+        setItems((old) => old.map((m) => {
+          const u = d.updates[m.id];
+          if (!u) return m;
+          const next = { ...m };
+          if (u.deleted && !m.deleted) { next.deleted = true; next.body = ''; }
+          else if (u.edited !== !!m.edited || u.body !== m.body) { next.edited = !!u.edited; next.body = u.body; }
+          return next;
+        }));
       }
       setPinned(d.pinned);
     } catch { /* not allowed / offline */ }
@@ -40,6 +57,14 @@ export default function EventChat() {
 
   const send = async () => {
     const b = body.trim();
+    if (editing) {
+      const mid = editing.id; setEditing(null); setBody('');
+      try {
+        await api('event-chat', {}, { id: Number(id), do: 'edit', mid, body: b });
+        setItems((old) => old.map((m) => m.id === mid ? { ...m, body: b, edited: true } : m));
+      } catch (e: any) { Alert.alert('Couldn’t edit', e.message); setEditing(editing); setBody(b); }
+      return;
+    }
     if (!b) return;
     setBody('');
     try {
@@ -49,18 +74,69 @@ export default function EventChat() {
     } catch { setBody(b); }
   };
 
+  const toggleSel = (m: Msg) => setSel((old) => {
+    const next = new Set(old);
+    if (next.has(m.id)) next.delete(m.id); else next.add(m.id);
+    return next;
+  });
+  const editSel = () => {
+    const m = items.find((x) => sel.has(x.id));
+    if (!m) return;
+    setEditing(m); setBody(m.body); setSel(new Set());
+  };
+  const delSel = () => {
+    const chosen = items.filter((m) => sel.has(m.id));
+    const allDeletable = chosen.length > 0 && chosen.every((m) => (m.mine || isHost) && !m.deleted);
+    Alert.alert(`Delete ${sel.size} message${sel.size === 1 ? '' : 's'}?`, '', [
+      { text: 'Cancel', style: 'cancel' as const },
+      { text: 'Delete for me', onPress: () => delSelGo('me') },
+      ...(allDeletable ? [{ text: 'Delete for everyone', style: 'destructive' as const, onPress: () => delSelGo('everyone') }] : []),
+    ]);
+  };
+  const delSelGo = async (forWhom: 'me' | 'everyone') => {
+    const ids = [...sel]; setSel(new Set());
+    try {
+      const d = await api('event-chat', {}, { id: Number(id), do: 'delete', for: forWhom, ids: ids.join(',') });
+      if (forWhom === 'me') {
+        const gone = new Set<number>(d.hidden ?? ids);
+        setItems((old) => old.filter((m) => !gone.has(m.id)));
+      } else {
+        const gone = new Set<number>(d.deleted ?? []);
+        setItems((old) => old.map((m) => gone.has(m.id) ? { ...m, deleted: true, body: '' } : m));
+      }
+    } catch (e: any) { Alert.alert('Couldn’t delete', e.message); }
+  };
+
   const pin = (m: Msg) => api('event-chat', {}, { id: Number(id), do: 'pin', mid: m.id }).then(load);
   const toggleMute = () => api('event-chat', {}, { id: Number(id), do: 'mute', on: !muted }).then(() => setMuted(!muted));
+
+  const selecting = sel.size > 0;
+  const selOne = sel.size === 1 ? items.find((x) => sel.has(x.id)) : undefined;
+  const canEditSel = !!selOne && selOne.mine && !selOne.deleted && !!selOne.body;
+  const canPinSel = isHost && !!selOne && !selOne.deleted;
 
   return (
     <Screen pad={false} bottom>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={0}>
         <View style={s.head}>
-          <Pressable onPress={() => router.back()}><Text style={s.back}>‹</Text></Pressable>
-          <View style={{ flex: 1 }}>
-            <Text style={s.headTitle} numberOfLines={1}>{title || 'Event chat'}</Text>
-          </View>
-          <Pressable onPress={toggleMute}><Text style={{ fontSize: 18 }}>{muted ? '🔕' : '🔔'}</Text></Pressable>
+          {selecting ? (
+            <>
+              <Pressable onPress={() => setSel(new Set())} hitSlop={10}><Text style={s.back}>✕</Text></Pressable>
+              <Text style={s.headTitle}>{sel.size} selected</Text>
+              <View style={{ flex: 1 }} />
+              {canPinSel && <Pressable onPress={() => { if (selOne) pin(selOne); setSel(new Set()); }} hitSlop={10}><Text style={{ fontSize: 18 }}>📌</Text></Pressable>}
+              {canEditSel && <Pressable onPress={editSel} hitSlop={10}><Text style={{ fontSize: 18 }}>✏️</Text></Pressable>}
+              <Pressable onPress={delSel} hitSlop={10}><Text style={{ fontSize: 18 }}>🗑</Text></Pressable>
+            </>
+          ) : (
+            <>
+              <Pressable onPress={() => router.back()}><Text style={s.back}>‹</Text></Pressable>
+              <View style={{ flex: 1 }}>
+                <Text style={s.headTitle} numberOfLines={1}>{title || 'Event chat'}</Text>
+              </View>
+              <Pressable onPress={toggleMute}><Text style={{ fontSize: 18 }}>{muted ? '🔕' : '🔔'}</Text></Pressable>
+            </>
+          )}
         </View>
         {pinned && (
           <Pressable style={s.pinned} onLongPress={() => isHost && api('event-chat', {}, { id: Number(id), do: 'unpin', mid: pinned.id }).then(load)}>
@@ -73,21 +149,35 @@ export default function EventChat() {
           contentContainerStyle={{ padding: 12 }}
           onContentSizeChange={() => {}}
           renderItem={({ item: m }) => (
-            <Pressable onLongPress={() => isHost && !m.pinned && pin(m)} style={[s.row, m.mine && { justifyContent: 'flex-end' }]}>
+            <Pressable
+              onLongPress={() => { if (!selecting) setSel(new Set([m.id])); }}
+              onPress={() => { if (selecting) toggleSel(m); }}
+              delayLongPress={350}
+              style={[s.row, m.mine && { justifyContent: 'flex-end' }, sel.has(m.id) && s.rowSel]}>
               {!m.mine && <Avatar photo={m.photo} name={m.name} size={28} />}
               <View style={[s.bubble, m.mine ? s.mine : s.theirs]}>
-                {!m.mine && (
+                {!m.mine && !m.deleted && (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <Text style={s.sender}>{m.name}</Text>
                     {!!m.host && <Text style={s.orgtag}>Event organizer</Text>}
                   </View>
                 )}
-                <Text style={m.mine ? s.mineTxt : s.theirTxt}>{m.body}</Text>
-                <Text style={s.time}>{m.time}</Text>
+                {m.deleted
+                  ? <Text style={[s.delTxt, m.mine ? s.mineTxt : s.theirTxt]}>🚫 This message was deleted</Text>
+                  : <Text style={m.mine ? s.mineTxt : s.theirTxt}>{m.body}</Text>}
+                <Text style={s.time}>{m.time}{m.edited ? ' · edited' : ''}</Text>
               </View>
             </Pressable>
           )}
         />
+        {editing && (
+          <View style={s.editBar}>
+            <Text style={s.editTxt}>✏️ Editing message</Text>
+            <Pressable onPress={() => { setEditing(null); setBody(''); }} hitSlop={8}>
+              <Text style={{ color: C.soft, fontSize: 15, fontWeight: '700' }}>✕</Text>
+            </Pressable>
+          </View>
+        )}
         <View style={s.composer}>
           <TextInput
             style={s.input} value={body} onChangeText={setBody}
@@ -106,6 +196,14 @@ const s = StyleSheet.create({
   headTitle: { fontWeight: '700', color: C.ink, fontSize: 16 },
   pinned: { backgroundColor: '#fdf3e4', padding: 8, paddingHorizontal: 14 },
   row: { flexDirection: 'row', marginBottom: 8, alignItems: 'flex-end', gap: 8 },
+  rowSel: { backgroundColor: C.accent + '1f', borderRadius: 14 },
+  delTxt: { fontStyle: 'italic', fontSize: 14.5 },
+  editBar: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: 14, paddingVertical: 8, backgroundColor: '#fdf3e4',
+    borderTopWidth: 1, borderTopColor: C.line,
+  },
+  editTxt: { color: C.ink, fontSize: 13, fontWeight: '600' },
   bubble: { maxWidth: '75%', borderRadius: 16, padding: 10 },
   mine: { backgroundColor: C.green, borderBottomRightRadius: 4 },
   theirs: { backgroundColor: C.card, borderWidth: 1, borderColor: '#e4e6db', borderBottomLeftRadius: 4 },

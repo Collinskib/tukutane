@@ -29,8 +29,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit(json_encode(['ok' => true]));
     }
     if ($do === 'delete') {
-        if (!delete_message((int) ($_POST['id'] ?? 0), $uid)) { http_response_code(403); exit(json_encode(['error' => 'Cannot delete that message.'])); }
-        exit(json_encode(['ok' => true]));
+        $raw = trim((string) ($_POST['ids'] ?? '')) !== '' ? (string) $_POST['ids'] : (string) ($_POST['id'] ?? '');
+        $ids = array_values(array_filter(array_map('intval', explode(',', $raw))));
+        if (!$ids) { http_response_code(422); exit(json_encode(['error' => 'Nothing selected.'])); }
+        if (($_POST['for'] ?? '') === 'everyone') {
+            $done = delete_messages_for_everyone($uid, (int) $conv['id'], $ids);
+            if (!$done) { http_response_code(403); exit(json_encode(['error' => 'Cannot delete those messages.'])); }
+            exit(json_encode(['ok' => true, 'deleted' => $done]));
+        }
+        exit(json_encode(['ok' => true, 'hidden' => hide_messages_for_me($uid, (int) $conv['id'], $ids)]));
     }
     $viewOnce = !empty($_POST['view_once']) ? 1 : 0;
     $att = upload_attachment('attach', $viewOnce === 1);
@@ -66,7 +73,7 @@ if (!$conv) { http_response_code(403); exit(json_encode(['error' => 'no conversa
 $otherIdGet = (int) ($conv['user_one'] === $uid ? $conv['user_two'] : $conv['user_one']);
 if (is_blocked($uid, $otherIdGet)) { http_response_code(403); exit(json_encode(['error' => 'blocked'])); }
 mark_delivered((int) $conv['id'], $uid);
-$rows = messages_since((int) $conv['id'], (int) ($_GET['after'] ?? 0), 50);
+$rows = messages_since((int) $conv['id'], (int) ($_GET['after'] ?? 0), 50, $uid);
 // mark incoming as read when fetched
 db()->prepare('UPDATE messages SET read_at = NOW() WHERE conversation_id = :c AND sender_id != :u AND read_at IS NULL')
     ->execute([':c' => $conv['id'], ':u' => $uid]);

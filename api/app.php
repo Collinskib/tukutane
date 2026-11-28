@@ -312,6 +312,23 @@ case 'event-chat': {
             event_chat_set_muted($gid, $uid, !empty($API_IN['on']));
             jout(['ok' => true]);
         }
+        if ($do === 'edit') {
+            $b = trim((string) pin('body'));
+            if ($b === '') jerr('Say something.', 422);
+            if (!event_edit_message((int) pin('mid'), $uid, $b)) jerr('Cannot edit that message.', 403);
+            jout(['ok' => true]);
+        }
+        if ($do === 'delete') {
+            $raw = (string) pin('ids') !== '' ? (string) pin('ids') : (string) pin('mid');
+            $ids = array_values(array_filter(array_map('intval', explode(',', $raw))));
+            if (!$ids) jerr('Nothing selected.', 422);
+            if (pin('for') === 'everyone') {
+                $done = event_delete_messages($gid, $uid, (bool) $ev['mine'], $ids);
+                if (!$done) jerr('Cannot delete those messages.', 403);
+                jout(['ok' => true, 'deleted' => $done]);
+            }
+            jout(['ok' => true, 'hidden' => event_hide_messages($gid, $uid, $ids)]);
+        }
         $body = trim((string) pin('body'));
         if ($body === '') jerr('Say something first.');
         $mid = event_chat_send($gid, $uid, $body);
@@ -321,10 +338,11 @@ case 'event-chat': {
         }
         jout(['ok' => true, 'message' => msg_out($m, $uid) + ['host' => (int) $ev['creator_id'] === $uid]]);
     }
-    $rows = event_messages($gid, (int) pin('after', 0));
+    $rows = event_messages($gid, (int) pin('after', 0), 60, $uid);
     event_chat_mark_read($gid, $uid);
     $host = fn($m) => msg_out($m, $uid) + ['host' => (int) $m['sender_id'] === (int) ($ev['creator_id'] ?? 0)];
     jout(['items' => array_map($host, $rows),
+          'updates' => event_conv_updates($gid),
           'pinned' => ($p = event_pinned($gid)) ? $host($p) : null]);
 }
 
@@ -430,8 +448,15 @@ case 'messages': {
             jout(['ok' => true]);
         }
         if ($do === 'delete') {
-            if (!delete_message((int) pin('id'), $uid)) jerr('Cannot delete that message.', 403);
-            jout(['ok' => true]);
+            $raw = (string) pin('ids') !== '' ? (string) pin('ids') : (string) pin('id');
+            $ids = array_values(array_filter(array_map('intval', explode(',', $raw))));
+            if (!$ids) jerr('Nothing selected.', 422);
+            if (pin('for') === 'everyone') {
+                $done = delete_messages_for_everyone($uid, (int) $conv['id'], $ids);
+                if (!$done) jerr('Cannot delete those messages.', 403);
+                jout(['ok' => true, 'deleted' => $done]);
+            }
+            jout(['ok' => true, 'hidden' => hide_messages_for_me($uid, (int) $conv['id'], $ids)]);
         }
         $rel = friendship($uid, $otherId);
         if ((!$rel || $rel['status'] !== 'accepted') && !is_business_owner($otherId) && !is_business_owner($uid)) jerr('Messages are for friends.', 403);
@@ -462,7 +487,7 @@ case 'messages': {
     }
 
     mark_delivered((int) $conv['id'], $uid);
-    $rows = messages_since((int) $conv['id'], (int) pin('after', 0));
+    $rows = messages_since((int) $conv['id'], (int) pin('after', 0), 60, $uid);
     mark_conversation_read((int) $conv['id'], $uid);
     $other = find_user($otherId);
     jout([

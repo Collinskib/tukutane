@@ -57,4 +57,21 @@ if (!col_exists('users', 'last_seen_at')) {
 } else {
     echo "skip users.last_seen_at already present\n";
 }
+
+if (!col_exists('messages', 'hidden_for')) {
+    db()->exec('ALTER TABLE messages ADD COLUMN hidden_for TEXT NULL');
+    echo "OK   messages.hidden_for\n";
+} else {
+    echo "skip messages.hidden_for already present\n";
+}
+
+if (!col_exists('event_messages', 'edited_at')) {
+    db()->exec('ALTER TABLE event_messages
+        ADD COLUMN edited_at  DATETIME NULL,
+        ADD COLUMN deleted_at DATETIME NULL,
+        ADD COLUMN hidden_for TEXT NULL');
+    echo "OK   event_messages edited_at + deleted_at + hidden_for\n";
+} else {
+    echo "skip event_messages.edited_at already present\n";
+}
 echo "done\n";
