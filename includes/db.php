@@ -684,12 +684,15 @@ function conversation_for(int $convId, int $me): ?array {
     return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 
-function send_message(int $convId, int $me, string $body, ?array $att = null, int $viewOnce = 0): int {
-    db()->prepare('INSERT INTO messages (conversation_id, sender_id, body, attachment, attachment_name, attachment_kind, view_once)
-                   VALUES (:c, :s, :b, :a, :an, :ak, :vo)')
+function send_message(int $convId, int $me, string $body, ?array $att = null, int $viewOnce = 0,
+                      ?float $trimStart = null, ?float $trimEnd = null): int {
+    // trim only applies to video attachments
+    if (($att[2] ?? '') !== 'video') { $trimStart = $trimEnd = null; }
+    db()->prepare('INSERT INTO messages (conversation_id, sender_id, body, attachment, attachment_name, attachment_kind, view_once, trim_start, trim_end)
+                   VALUES (:c, :s, :b, :a, :an, :ak, :vo, :ts, :te)')
         ->execute([':c' => $convId, ':s' => $me, ':b' => mb_substr($body, 0, 1000),
                    ':a' => $att[0] ?? null, ':an' => $att[1] ?? null, ':ak' => $att[2] ?? null,
-                   ':vo' => $viewOnce ? 1 : 0]);
+                   ':vo' => $viewOnce ? 1 : 0, ':ts' => $trimStart, ':te' => $trimEnd]);
     $id = (int) db()->lastInsertId();
     db()->prepare('UPDATE conversations SET last_message_at = NOW() WHERE id = :c')
         ->execute([':c' => $convId]);
@@ -718,18 +721,42 @@ function mark_delivered(int $convId, int $me): void {
         ->execute([':c' => $convId, ':m' => $me]);
 }
 
-// id → sent|delivered|read for my recent outgoing messages, so the sender's
-// UI can upgrade ticks on bubbles rendered before the recipient saw them.
-function receipts_for(int $convId, int $me, int $limit = 30): array {
-    $stmt = db()->prepare('SELECT id, read_at, delivered_at FROM messages
-                           WHERE conversation_id = :c AND sender_id = :s
+// id → {sender, status, edited, deleted, body} for recent messages, so polls
+// can upgrade ticks AND reflect edits/deletes on already-rendered bubbles.
+function conv_updates(int $convId, int $limit = 40): array {
+    $stmt = db()->prepare('SELECT id, sender_id, body, read_at, delivered_at, edited_at, deleted_at
+                           FROM messages WHERE conversation_id = :c
                            ORDER BY id DESC LIMIT ' . (int) $limit);
-    $stmt->execute([':c' => $convId, ':s' => $me]);
+    $stmt->execute([':c' => $convId]);
     $out = [];
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
-        $out[(int) $r['id']] = $r['read_at'] ? 'read' : ($r['delivered_at'] ? 'delivered' : 'sent');
+        $out[(int) $r['id']] = [
+            'sender'  => (int) $r['sender_id'],
+            'status'  => $r['read_at'] ? 'read' : ($r['delivered_at'] ? 'delivered' : 'sent'),
+            'edited'  => !empty($r['edited_at']),
+            'deleted' => !empty($r['deleted_at']),
+            'body'    => $r['deleted_at'] ? '' : $r['body'],
+        ];
     }
     return $out;
+}
+
+// Edit/delete operate on own messages only; deleted keeps the row (thread
+// shape + audit) but clears content.
+function edit_message(int $mid, int $me, string $body): bool {
+    $stmt = db()->prepare('UPDATE messages SET body = :b, edited_at = NOW()
+                           WHERE id = :i AND sender_id = :s AND deleted_at IS NULL');
+    $stmt->execute([':b' => mb_substr(trim($body), 0, 1000), ':i' => $mid, ':s' => $me]);
+    return $stmt->rowCount() > 0;
+}
+
+function delete_message(int $mid, int $me): bool {
+    $stmt = db()->prepare('UPDATE messages
+                           SET deleted_at = NOW(), body = "", attachment = NULL,
+                               attachment_name = NULL, attachment_kind = NULL, view_once = 0
+                           WHERE id = :i AND sender_id = :s AND deleted_at IS NULL');
+    $stmt->execute([':i' => $mid, ':s' => $me]);
+    return $stmt->rowCount() > 0;
 }
 
 function mark_conversation_read(int $convId, int $me): void {

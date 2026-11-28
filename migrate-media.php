@@ -33,6 +33,24 @@ if (!col_exists('messages', 'delivered_at')) {
     echo "skip messages.delivered_at already present\n";
 }
 
+if (!col_exists('messages', 'edited_at')) {
+    db()->exec('ALTER TABLE messages
+        ADD COLUMN edited_at  DATETIME NULL,
+        ADD COLUMN deleted_at DATETIME NULL');
+    echo "OK   messages edited_at + deleted_at\n";
+} else {
+    echo "skip messages.edited_at already present\n";
+}
+
+if (!col_exists('messages', 'trim_start')) {
+    db()->exec('ALTER TABLE messages
+        ADD COLUMN trim_start DECIMAL(8,3) NULL,
+        ADD COLUMN trim_end   DECIMAL(8,3) NULL');
+    echo "OK   messages trim_start + trim_end\n";
+} else {
+    echo "skip messages.trim_start already present\n";
+}
+
 if (!col_exists('users', 'last_seen_at')) {
     db()->exec('ALTER TABLE users ADD COLUMN last_seen_at DATETIME NULL');
     echo "OK   users.last_seen_at\n";

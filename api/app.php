@@ -423,6 +423,16 @@ case 'messages': {
         $do = (string) pin('do');
         if ($do === 'typing') { set_typing((int) $conv['id'], $uid); jout(['ok' => true]); }
         if ($do === 'mute')   { set_conversation_muted((int) $conv['id'], $uid, !empty($API_IN['on'])); jout(['ok' => true]); }
+        if ($do === 'edit') {
+            $b = trim((string) pin('body'));
+            if ($b === '') jerr('Say something.', 422);
+            if (!edit_message((int) pin('id'), $uid, $b)) jerr('Cannot edit that message.', 403);
+            jout(['ok' => true]);
+        }
+        if ($do === 'delete') {
+            if (!delete_message((int) pin('id'), $uid)) jerr('Cannot delete that message.', 403);
+            jout(['ok' => true]);
+        }
         $rel = friendship($uid, $otherId);
         if ((!$rel || $rel['status'] !== 'accepted') && !is_business_owner($otherId) && !is_business_owner($uid)) jerr('Messages are for friends.', 403);
         $body = trim((string) pin('body'));
@@ -433,7 +443,9 @@ case 'messages': {
         if (is_string($att) && str_starts_with($att, '!')) jerr(substr($att, 1), 422);
         if ($body === '' && !$att) jerr('Say something or attach a file.');
         if (!$att) $viewOnce = 0; // view-once only applies to media
-        $id = send_message((int) $conv['id'], $uid, $body, $att ?: null, $viewOnce);
+        $tStart = pin('trim_start') !== '' ? (float) pin('trim_start') : null;
+        $tEnd   = pin('trim_end') !== '' ? (float) pin('trim_end') : null;
+        $id = send_message((int) $conv['id'], $uid, $body, $att ?: null, $viewOnce, $tStart, $tEnd);
         set_typing((int) $conv['id'], $uid, false);
         $pending = db()->prepare('SELECT COUNT(*) FROM messages WHERE conversation_id=:c AND sender_id=:s AND read_at IS NULL');
         $pending->execute([':c' => $conv['id'], ':s' => $uid]);
@@ -445,6 +457,7 @@ case 'messages': {
             'time' => date('g:i A'), 'at' => date('Y-m-d H:i:s'),
             'att' => $att[0] ?? null, 'attName' => $att[1] ?? null, 'attKind' => $att[2] ?? null,
             'viewOnce' => $viewOnce, 'opened' => false, 'status' => 'sent',
+            'trimStart' => $tStart, 'trimEnd' => $tEnd,
         ]]);
     }
 
@@ -454,7 +467,7 @@ case 'messages': {
     $other = find_user($otherId);
     jout([
         'items'  => array_map(fn($m) => msg_out($m, $uid), $rows),
-        'receipts' => receipts_for((int) $conv['id'], $uid),
+        'updates' => conv_updates((int) $conv['id']),
         'typing' => peer_typing((int) $conv['id'], $otherId),
         'other'  => pub_user($other),
         'presence' => presence_out($other),

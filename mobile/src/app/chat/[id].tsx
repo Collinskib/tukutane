@@ -1,20 +1,25 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, FlatList, Image, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useEventListener } from 'expo';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { useAudioRecorder, useAudioPlayer, useAudioPlayerStatus, RecordingPresets, requestRecordingPermissionsAsync } from 'expo-audio';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { api, apiUpload, fetchViewOnce, imgUrl } from '../../lib/api';
 import { Avatar, Screen } from '../../components/ui';
+import ImageEditor from '../../components/ImageEditor';
 import { C } from '../../lib/theme';
 
 type Msg = {
   id: number; mine: boolean; body: string; time: string; at?: string;
   att?: string; attName?: string; attKind?: string;
   viewOnce?: boolean; opened?: boolean;
+  status?: 'sent' | 'delivered' | 'read';
+  edited?: boolean; deleted?: boolean;
+  trimStart?: number | null; trimEnd?: number | null;
 };
-type Staged = { uri: string; name: string; mime: string; kind: 'image' | 'audio' | 'video' | 'file' };
+type Staged = { uri: string; name: string; mime: string; kind: 'image' | 'audio' | 'video' | 'file'; trimStart?: number; trimEnd?: number };
 type Presence = { online: boolean; lastSeen?: string | null };
 
 const VO_LABEL: Record<string, string> = { audio: 'voice note', video: 'video', image: 'photo' };
@@ -73,9 +78,63 @@ function AudioBubble({ uri, mine, seed }: { uri: string; mine: boolean; seed: nu
   );
 }
 
-function VideoBubble({ uri }: { uri: string }) {
-  const player = useVideoPlayer(uri);
+function VideoBubble({ uri, trimStart, trimEnd }: { uri: string; trimStart?: number | null; trimEnd?: number | null }) {
+  const player = useVideoPlayer(uri, (p) => {
+    p.timeUpdateEventInterval = 0.25;
+    if (trimStart) p.currentTime = trimStart;
+  });
+  useEventListener(player, 'timeUpdate', ({ currentTime }) => {
+    // eslint-disable-next-line react-hooks/immutability -- player control is by mutation
+    if (trimEnd && currentTime >= trimEnd) { player.pause(); player.currentTime = trimStart ?? 0; }
+  });
   return <VideoView player={player} style={b.video} contentFit="cover" nativeControls />;
+}
+
+// Dual-thumb range picker used to trim a staged video (seconds).
+function TrimBar({ duration, start, end, onChange }: {
+  duration: number; start: number; end: number; onChange: (s: number, e: number) => void;
+}) {
+  const [w, setW] = useState(0);
+  const MIN = 0.5;
+  // Fresh responders each render → closures always see current props.
+  const mk = (which: 's' | 'e') => PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onPanResponderMove: (_ev, g) => {
+      const dt = (g.dx / Math.max(w, 1)) * duration;
+      if (which === 's') onChange(Math.max(0, Math.min(start + dt, end - MIN)), end);
+      else onChange(start, Math.min(duration, Math.max(end + dt, start + MIN)));
+    },
+  });
+  const sPan = mk('s');
+  const ePan = mk('e');
+  const pct = (t: number) => `${(t / Math.max(duration, 0.001)) * 100}%`;
+  return (
+    <View style={{ marginTop: 8 }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+      <View style={tb.track}>
+        <View style={[tb.sel, { left: pct(start) as any, width: `${((end - start) / Math.max(duration, 0.001)) * 100}%` as any }]} />
+        <View {...sPan.panHandlers} style={[tb.thumb, { left: pct(start) as any }]} />
+        <View {...ePan.panHandlers} style={[tb.thumb, { right: `${100 - (end / Math.max(duration, 0.001)) * 100}%` as any }]} />
+      </View>
+      <Text style={tb.lbl}>✂ {fmtSecs(start)} – {fmtSecs(end)} of {fmtSecs(duration)}</Text>
+    </View>
+  );
+}
+
+// Staged video: preview + trim range picker; reports duration up on load.
+function StageVideo({ att, onTrim }: { att: Staged; onTrim: (s: number, e: number) => void }) {
+  const player = useVideoPlayer(att.uri);
+  const [dur, setDur] = useState(0);
+  useEventListener(player, 'statusChange', () => {
+    if (!dur && player.duration > 0) { setDur(player.duration); onTrim(0, player.duration); }
+  });
+  return (
+    <View>
+      <VideoView player={player} style={b.video} contentFit="cover" />
+      {dur > 0 && (
+        <TrimBar duration={dur} start={att.trimStart ?? 0} end={att.trimEnd ?? dur} onChange={onTrim} />
+      )}
+    </View>
+  );
 }
 
 // View-once chip: tap → stream once via the gated route → show inline.
@@ -112,10 +171,14 @@ export default function ChatThread() {
   const [typing, setTyping] = useState(false);
   const [muted, setMuted] = useState(false);
   const [body, setBody] = useState('');
+  const typingPing = useRef(0);
   const [att, setAtt] = useState<Staged | null>(null);
   const [once, setOnce] = useState(false);
   const [voUris, setVoUris] = useState<Record<number, string>>({});
   const [recSecs, setRecSecs] = useState(0);
+  const [viewer, setViewer] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Msg | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
   const lastId = useRef(0);
   const flat = useRef<FlatList>(null);
   const recTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -135,11 +198,17 @@ export default function ChatThread() {
           return fresh.length ? [...old, ...fresh] : old;
         });
       }
-      // Upgrade ticks on already-rendered outgoing bubbles.
-      if (d.receipts) {
-        setItems((old) => old.map((m: any) =>
-          m.mine && d.receipts[m.id] && d.receipts[m.id] !== m.status
-            ? { ...m, status: d.receipts[m.id] } : m));
+      // Upgrade ticks + reflect edits/deletes on already-rendered bubbles.
+      if (d.updates) {
+        setItems((old) => old.map((m) => {
+          const u = d.updates[m.id];
+          if (!u) return m;
+          const next = { ...m };
+          if (m.mine && u.status && u.status !== m.status) next.status = u.status;
+          if (u.deleted && !m.deleted) { next.deleted = true; next.body = ''; next.att = undefined; next.attKind = undefined; }
+          else if (u.edited !== !!m.edited || u.body !== m.body) { next.edited = !!u.edited; next.body = u.body; }
+          return next;
+        }));
       }
       setOther(d.other); setTyping(!!d.typing); setMuted(!!d.muted);
       if (d.presence) setPresence(d.presence);
@@ -154,12 +223,21 @@ export default function ChatThread() {
 
   const send = async () => {
     const b = body.trim();
+    if (editing) {
+      const mid = editing.id; setEditing(null); setBody('');
+      try {
+        await api('messages', {}, { conv: Number(id), do: 'edit', id: mid, body: b });
+        setItems((old) => old.map((m) => m.id === mid ? { ...m, body: b, edited: true } : m));
+      } catch (e: any) { Alert.alert('Couldn’t edit', e.message); setEditing(editing); setBody(b); }
+      return;
+    }
     if (!b && !att) return;
     setBody(''); const a = att; setAtt(null); const vo = once; setOnce(false);
     try {
+      const extra: Record<string, any> = { conv: Number(id), body: b, view_once: vo ? 1 : 0 };
+      if (a?.kind === 'video' && a.trimEnd) { extra.trim_start = a.trimStart ?? 0; extra.trim_end = a.trimEnd; }
       const d = a
-        ? await apiUpload('messages', {}, { uri: a.uri, name: a.name, type: a.mime },
-            { conv: Number(id), body: b, view_once: vo ? 1 : 0 })
+        ? await apiUpload('messages', {}, { uri: a.uri, name: a.name, type: a.mime }, extra)
         : await api('messages', {}, { conv: Number(id), body: b });
       lastId.current = d.message.id;
       setItems((old) => [...old, d.message]);
@@ -167,6 +245,30 @@ export default function ChatThread() {
       Alert.alert('Couldn’t send', e.message);
       setBody(b); setAtt(a); setOnce(vo);
     }
+  };
+
+  const msgOps = (m: Msg) => {
+    if (!m.mine || m.deleted) return;
+    Alert.alert('Message', '', [
+      ...(m.body ? [{ text: '✏️  Edit', onPress: () => { setEditing(m); setBody(m.body); } }] : []),
+      {
+        text: '🗑  Delete', style: 'destructive' as const,
+        onPress: () => Alert.alert('Delete this message?', 'It will be removed for everyone.', [
+          { text: 'Cancel', style: 'cancel' as const },
+          {
+            text: 'Delete', style: 'destructive' as const,
+            onPress: async () => {
+              try {
+                await api('messages', {}, { conv: Number(id), do: 'delete', id: m.id });
+                setItems((old) => old.map((x) => x.id === m.id
+                  ? { ...x, deleted: true, body: '', att: undefined, attKind: undefined } : x));
+              } catch (e: any) { Alert.alert('Couldn’t delete', e.message); }
+            },
+          },
+        ]),
+      },
+      { text: 'Cancel', style: 'cancel' as const },
+    ]);
   };
 
   const stage = (uri: string, name: string, mime: string, kind: Staged['kind']) =>
@@ -238,9 +340,9 @@ export default function ChatThread() {
     if (m.viewOnce && m.att) {
       const uri = voUris[m.id];
       if (uri) {
-        if (m.attKind === 'video') return <VideoBubble uri={uri} />;
+        if (m.attKind === 'video') return <VideoBubble uri={uri} trimStart={m.trimStart} trimEnd={m.trimEnd} />;
         if (m.attKind === 'audio') return <AudioBubble uri={uri} mine={m.mine} seed={m.id} />;
-        return <Image source={{ uri }} style={s.attImg} />;
+        return <Pressable onPress={() => setViewer(uri)}><Image source={{ uri }} style={s.attImg} /></Pressable>;
       }
       return <ViewOnceBubble m={m} onOpened={(mid, u) => {
         setVoUris((o) => ({ ...o, [mid]: u }));
@@ -248,9 +350,13 @@ export default function ChatThread() {
       }} />;
     }
     if (!m.att) return null;
-    if (m.attKind === 'image') return <Image source={{ uri: imgUrl(m.att) }} style={s.attImg} />;
+    if (m.attKind === 'image') return (
+      <Pressable onPress={() => setViewer(imgUrl(m.att)!)}>
+        <Image source={{ uri: imgUrl(m.att) }} style={s.attImg} />
+      </Pressable>
+    );
     if (m.attKind === 'audio') return <AudioBubble uri={imgUrl(m.att)!} mine={m.mine} seed={m.id} />;
-    if (m.attKind === 'video') return <VideoBubble uri={imgUrl(m.att)!} />;
+    if (m.attKind === 'video') return <VideoBubble uri={imgUrl(m.att)!} trimStart={m.trimStart} trimEnd={m.trimEnd} />;
     return (
       <View style={b.fileRow}>
         <Text style={{ fontSize: 17 }}>📄</Text>
@@ -325,18 +431,26 @@ export default function ChatThread() {
             const m = r.msg;
             return (
               <View style={[s.row, m.mine && { justifyContent: 'flex-end' }, r.last ? { marginBottom: 8 } : { marginBottom: 2 }]}>
-                <View style={[s.bubble, m.mine ? s.mine : s.theirs, r.last && (m.mine ? s.mineTail : s.theirsTail)]}>
-                  {renderAttachment(m)}
-                  {m.body ? <Text style={m.mine ? s.mineTxt : s.theirTxt}>{m.body}</Text> : null}
-                  <Text style={[s.time, m.mine ? s.timeMine : s.timeTheirs]}>
-                    {m.time}
-                    {m.mine && (
-                      <Text style={m.status === 'read' ? s.tickRead : undefined}>
-                        {'  '}{m.status === 'sent' ? '✓' : '✓✓'}
-                      </Text>
+                <Pressable onLongPress={() => msgOps(m)} delayLongPress={350}>
+                  <View style={[s.bubble, m.mine ? s.mine : s.theirs, r.last && (m.mine ? s.mineTail : s.theirsTail), m.deleted && s.bubbleDel]}>
+                    {m.deleted ? (
+                      <Text style={[s.delTxt, m.mine ? s.mineTxt : s.theirTxt]}>🚫 This message was deleted</Text>
+                    ) : (
+                      <>
+                        {renderAttachment(m)}
+                        {m.body ? <Text style={m.mine ? s.mineTxt : s.theirTxt}>{m.body}</Text> : null}
+                      </>
                     )}
-                  </Text>
-                </View>
+                    <Text style={[s.time, m.mine ? s.timeMine : s.timeTheirs]}>
+                      {m.time}{m.edited ? ' · edited' : ''}
+                      {m.mine && !m.deleted && (
+                        <Text style={m.status === 'read' ? s.tickRead : undefined}>
+                          {'  '}{m.status === 'sent' ? '✓' : '✓✓'}
+                        </Text>
+                      )}
+                    </Text>
+                  </View>
+                </Pressable>
               </View>
             );
           }}
@@ -364,7 +478,11 @@ export default function ChatThread() {
             <TextInput
               style={s.input} value={body} onChangeText={(t) => {
                 setBody(t);
-                api('messages', {}, { conv: Number(id), do: 'typing' }).catch(() => {});
+                const now = Date.now();
+                if (t.trim() && now - typingPing.current > 2500) {
+                  typingPing.current = now;
+                  api('messages', {}, { conv: Number(id), do: 'typing' }).catch(() => {});
+                }
               }}
               placeholder="Message…" placeholderTextColor={C.soft} multiline
               onSubmitEditing={send} returnKeyType="send" blurOnSubmit />
@@ -380,27 +498,66 @@ export default function ChatThread() {
           </View>
         )}
 
-        {att && (
-          <View style={s.stageBar}>
-            {att.kind === 'image'
-              ? <Image source={{ uri: att.uri }} style={s.stageThumb} />
-              : <View style={[s.stageThumb, s.stageThumbPh]}>
-                  <Text style={{ fontSize: 18 }}>{att.kind === 'video' ? '🎬' : att.kind === 'audio' ? '🎤' : '📄'}</Text>
-                </View>}
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text numberOfLines={1} style={s.stageName}>{att.name}</Text>
-              {att.kind !== 'file' ? (
-                <Pressable onPress={() => setOnce(!once)} hitSlop={6} style={({ pressed }) => [s.onceChip, once && s.onceChipOn, pressed && { opacity: 0.8 }]}>
-                  <Text style={[s.onceChipTxt, once && { color: '#fff' }]}>🔥 view once</Text>
-                </Pressable>
-              ) : null}
-            </View>
-            <Pressable onPress={() => { setAtt(null); setOnce(false); }} hitSlop={8} style={({ pressed }) => [s.stageX, pressed && { opacity: 0.6 }]}>
+        {editing && (
+          <View style={s.editBar}>
+            <Text style={s.editTxt}>✏️ Editing message</Text>
+            <Pressable onPress={() => { setEditing(null); setBody(''); }} hitSlop={8}>
               <Text style={{ color: C.soft, fontSize: 15, fontWeight: '700' }}>✕</Text>
             </Pressable>
           </View>
         )}
+
+        {att && (
+          <View style={s.stageBar}>
+            {att.kind === 'video' ? (
+              <StageVideo att={att} onTrim={(ts, te) => setAtt((a) => a ? { ...a, trimStart: ts, trimEnd: te } : a)} />
+            ) : (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                {att.kind === 'image'
+                  ? <Image source={{ uri: att.uri }} style={s.stageThumb} />
+                  : att.kind === 'audio'
+                    ? <View style={{ flex: 1 }}><AudioBubble uri={att.uri} mine seed={0} /></View>
+                    : <View style={[s.stageThumb, s.stageThumbPh]}><Text style={{ fontSize: 18 }}>📄</Text></View>}
+                {att.kind !== 'audio' && (
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text numberOfLines={1} style={s.stageName}>{att.name}</Text>
+                  </View>
+                )}
+              </View>
+            )}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: att.kind === 'video' ? 4 : 8 }}>
+              {att.kind === 'image' && (
+                <Pressable onPress={() => setEditorOpen(true)} hitSlop={6} style={({ pressed }) => [s.onceChip, pressed && { opacity: 0.8 }]}>
+                  <Text style={s.onceChipTxt}>✂ edit photo</Text>
+                </Pressable>
+              )}
+              {att.kind !== 'file' && (
+                <Pressable onPress={() => setOnce(!once)} hitSlop={6} style={({ pressed }) => [s.onceChip, once && s.onceChipOn, pressed && { opacity: 0.8 }]}>
+                  <Text style={[s.onceChipTxt, once && { color: '#fff' }]}>🔥 view once</Text>
+                </Pressable>
+              )}
+              <View style={{ flex: 1 }} />
+              <Pressable onPress={() => { setAtt(null); setOnce(false); }} hitSlop={8} style={({ pressed }) => [s.stageX, pressed && { opacity: 0.6 }]}>
+                <Text style={{ color: C.soft, fontSize: 15, fontWeight: '700' }}>✕</Text>
+              </Pressable>
+            </View>
+          </View>
+        )}
       </KeyboardAvoidingView>
+
+      {/* Full-screen media viewer — taps anywhere to dismiss */}
+      <Modal visible={!!viewer} transparent animationType="fade" onRequestClose={() => setViewer(null)}>
+        <Pressable style={s.viewerBg} onPress={() => setViewer(null)}>
+          {viewer && <Image source={{ uri: viewer }} style={s.viewerImg} resizeMode="contain" />}
+          <Text style={s.viewerX}>✕</Text>
+        </Pressable>
+      </Modal>
+
+      {att?.kind === 'image' && (
+        <ImageEditor uri={att.uri} visible={editorOpen}
+          onDone={(u) => { setAtt((a) => a ? { ...a, uri: u, name: 'edited.jpg', mime: 'image/jpeg' } : a); setEditorOpen(false); }}
+          onCancel={() => setEditorOpen(false)} />
+      )}
     </Screen>
   );
 }
@@ -462,12 +619,23 @@ const s = StyleSheet.create({
   recTime: { color: C.ink, fontWeight: '700', fontSize: 14, fontVariant: ['tabular-nums'] },
   recHint: { color: C.soft, fontSize: 13, flex: 1 },
   stageBar: {
-    flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 10, marginBottom: 8,
+    marginHorizontal: 10, marginBottom: 8,
     backgroundColor: C.card, borderWidth: 1, borderColor: C.line, borderRadius: 14, padding: 8,
   },
   stageThumb: { width: 44, height: 44, borderRadius: 10, backgroundColor: C.line },
   stageThumbPh: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#eef0e8' },
   stageName: { color: C.ink, fontSize: 13.5, fontWeight: '600' },
+  editBar: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    marginHorizontal: 10, marginBottom: 6, paddingHorizontal: 12, paddingVertical: 7,
+    backgroundColor: '#eee9db', borderRadius: 12,
+  },
+  editTxt: { color: C.ink, fontSize: 13, fontWeight: '600' },
+  bubbleDel: { opacity: 0.75 },
+  delTxt: { fontStyle: 'italic', fontSize: 14.5 },
+  viewerBg: { flex: 1, backgroundColor: 'rgba(10,14,12,0.94)', justifyContent: 'center' },
+  viewerImg: { width: '100%', height: '82%' },
+  viewerX: { position: 'absolute', top: 54, right: 22, color: '#fff', fontSize: 26, fontWeight: '700' },
   onceChip: {
     alignSelf: 'flex-start', marginTop: 5, borderWidth: 1, borderColor: C.line,
     borderRadius: 99, paddingHorizontal: 10, paddingVertical: 3,
@@ -495,4 +663,17 @@ const b = StyleSheet.create({
   onceTxt: { color: '#fff', fontWeight: '700', fontSize: 13 },
   onceMine: { color: 'rgba(255,255,255,.85)', fontWeight: '600', fontSize: 13, marginBottom: 3 },
   onceOpened: { color: '#9aa294', fontSize: 13, marginBottom: 3 },
+});
+
+const tb = StyleSheet.create({
+  track: {
+    height: 6, borderRadius: 3, backgroundColor: C.line, marginTop: 12,
+    marginHorizontal: 10, position: 'relative',
+  },
+  sel: { position: 'absolute', top: 0, bottom: 0, backgroundColor: C.accent, borderRadius: 3 },
+  thumb: {
+    position: 'absolute', top: -9, width: 24, height: 24, borderRadius: 12,
+    backgroundColor: '#fff', borderWidth: 2, borderColor: C.accent, marginLeft: -12,
+  },
+  lbl: { color: C.soft, fontSize: 11.5, marginTop: 10, textAlign: 'center', fontVariant: ['tabular-nums'] },
 });

@@ -17,8 +17,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$rel || $rel['status'] !== 'accepted' || is_blocked($uid, $otherId)) {
         http_response_code(403); exit(json_encode(['error' => 'friends only']));
     }
-    if (($_POST['do'] ?? '') === 'typing') {
+    $do = $_POST['do'] ?? '';
+    if ($do === 'typing') {
         set_typing((int) $conv['id'], $uid);
+        exit(json_encode(['ok' => true]));
+    }
+    if ($do === 'edit') {
+        $b = trim($_POST['body'] ?? '');
+        if ($b === '') { http_response_code(422); exit(json_encode(['error' => 'Say something.'])); }
+        if (!edit_message((int) ($_POST['id'] ?? 0), $uid, $b)) { http_response_code(403); exit(json_encode(['error' => 'Cannot edit that message.'])); }
+        exit(json_encode(['ok' => true]));
+    }
+    if ($do === 'delete') {
+        if (!delete_message((int) ($_POST['id'] ?? 0), $uid)) { http_response_code(403); exit(json_encode(['error' => 'Cannot delete that message.'])); }
         exit(json_encode(['ok' => true]));
     }
     $viewOnce = !empty($_POST['view_once']) ? 1 : 0;
@@ -28,7 +39,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if ($body === '' && !$att) exit(json_encode(['error' => 'empty']));
     if (!$att) $viewOnce = 0; // view-once only applies to media
-    $id = send_message((int) $conv['id'], $uid, $body, $att ?: null, $viewOnce);
+    $tStart = isset($_POST['trim_start']) && $_POST['trim_start'] !== '' ? (float) $_POST['trim_start'] : null;
+    $tEnd   = isset($_POST['trim_end']) && $_POST['trim_end'] !== '' ? (float) $_POST['trim_end'] : null;
+    $id = send_message((int) $conv['id'], $uid, $body, $att ?: null, $viewOnce, $tStart, $tEnd);
     set_typing((int) $conv['id'], $uid, false);
     // notify the other party (once per unread burst, unless they muted the chat)
     $pending = db()->prepare('SELECT COUNT(*) FROM messages WHERE conversation_id = :c AND sender_id = :s AND read_at IS NULL');
@@ -42,6 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'attachment' => $att[0] ?? null, 'attachment_name' => $att[1] ?? null,
         'attachment_kind' => $att[2] ?? null,
         'view_once' => $viewOnce, 'consumed_at' => null, 'status' => 'sent',
+        'trim_start' => $tStart, 'trim_end' => $tEnd,
     ]]);
     exit;
 }
@@ -60,7 +74,7 @@ $otherId = (int) ($conv['user_one'] === $uid ? $conv['user_two'] : $conv['user_o
 touch_presence($uid);
 echo json_encode(['typing' => peer_typing((int) $conv['id'], $otherId),
     'presence' => presence_out(find_user($otherId)),
-    'receipts' => receipts_for((int) $conv['id'], $uid),
+    'updates' => conv_updates((int) $conv['id']),
     'messages' => array_map(fn($m) => [
     'id' => (int) $m['id'], 'sender_id' => (int) $m['sender_id'],
     'body' => $m['body'], 'time' => date('g:i A', strtotime($m['created_at'])),
@@ -68,4 +82,7 @@ echo json_encode(['typing' => peer_typing((int) $conv['id'], $otherId),
     'attachment_kind' => $m['attachment_kind'],
     'view_once' => (int) ($m['view_once'] ?? 0), 'consumed_at' => $m['consumed_at'] ?? null,
     'status' => !empty($m['read_at']) ? 'read' : (!empty($m['delivered_at'] ?? null) ? 'delivered' : 'sent'),
+    'edited' => !empty($m['edited_at']), 'deleted' => !empty($m['deleted_at']),
+    'trim_start' => ($m['trim_start'] ?? null) !== null ? (float) $m['trim_start'] : null,
+    'trim_end' => ($m['trim_end'] ?? null) !== null ? (float) $m['trim_end'] : null,
 ], $rows)]);

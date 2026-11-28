@@ -206,6 +206,10 @@ function msg_out(array $m, int $me): array {
         'opened' => !empty($m['consumed_at']),
         'pinned' => (bool) ($m['pinned'] ?? 0),
         'read' => !empty($m['read_at']),
+        'edited' => !empty($m['edited_at']),
+        'deleted' => !empty($m['deleted_at']),
+        'trimStart' => ($m['trim_start'] ?? null) !== null ? (float) $m['trim_start'] : null,
+        'trimEnd' => ($m['trim_end'] ?? null) !== null ? (float) $m['trim_end'] : null,
         'status' => !empty($m['read_at']) ? 'read' : (!empty($m['delivered_at'] ?? null) ? 'delivered' : 'sent'),
     ];
 }
