@@ -216,6 +216,18 @@ site_header();
 
   function esc(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML.replace(/\n/g,'<br>');}
   function escAttr(s){return esc(s).replace(/"/g,'&quot;');}
+  // MediaRecorder webm has no duration header → players show 0:00. Seeking to
+  // the end forces the browser to compute the real duration, then snap back.
+  function fixAudioDur(el){
+    var fix=function(){
+      if(!el.paused||isFinite(el.duration)&&el.duration>0)return;
+      el.currentTime=1e7;
+      el.addEventListener('durationchange',function h(){
+        el.removeEventListener('durationchange',h);el.currentTime=0;
+      });
+    };
+    if(el.readyState>=1)fix();else el.addEventListener('loadedmetadata',fix);
+  }
   var voLabel = function(k){return 'View once '+(k==='audio'?'🎤 voice note':k==='video'?'🎬 video':'📷 photo');};
   function attachHtml(m){
     if(m.view_once&&m.attachment){
@@ -257,6 +269,7 @@ site_header();
         +'<small>'+m.time+(m.edited?'<em class="edited-mark">edited</em>':'')
         +(mine?tickHtml(m):'<button class="msg-flag" type="button" data-dialog="#reportdlg" data-report-msg="'+m.id+'" title="Report this message">⚑</button>')+'</small>';
     }
+    b.querySelectorAll('audio').forEach(fixAudioDur);
     b.style.opacity='0';b.style.transform='translateY(6px)';
     box.insertBefore(b, tind);
     requestAnimationFrame(function(){b.style.transition='opacity .2s ease-out,transform .2s ease-out';b.style.opacity='1';b.style.transform='none';});
@@ -280,6 +293,7 @@ site_header();
     bub.innerHTML='<span class="msg-del">🚫 This message was deleted</span><small>'+esc((t||'').trim())+'</small>';
   }
   var tind = document.getElementById('tind'), pres = document.getElementById('presence');
+  box.querySelectorAll('.attach-audio').forEach(fixAudioDur);
   function seenLabel(ts){
     if(!ts)return '';
     var d = new Date(ts.replace(' ','T')), diff = (Date.now()-d.getTime())/1000;
@@ -429,6 +443,7 @@ site_header();
       var el=document.createElement(t.startsWith('audio/')?'audio':'video');
       el.controls=true;el.src=prevUrl;
       el.className=t.startsWith('audio/')?'attach-prev-a':'attach-prev-v';
+      if(t.startsWith('audio/'))fixAudioDur(el);
       prevBox.appendChild(el);prevBox.hidden=false;
     }
   }
@@ -480,6 +495,7 @@ site_header();
         if(kind==='video'){el=document.createElement('video');el.controls=true;el.playsInline=true;el.className='attach-video';}
         else if(kind==='audio'){el=document.createElement('audio');el.controls=true;el.className='attach-audio';}
         else{el=document.createElement('img');el.className='attach-img';el.alt='view once photo';}
+        if(kind==='audio')fixAudioDur(el);
         el.src=url;b.replaceWith(el);
         if(el.play)el.play().catch(function(){});
       })
