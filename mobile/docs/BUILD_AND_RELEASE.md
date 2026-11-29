@@ -1,34 +1,52 @@
 # Build & release — Nipange mobile
 
-All builds run on GitHub Actions via EAS Build — no local Xcode/Android
-Studio needed. Workflows live in the repo root `.github/workflows/`.
+Test APKs build on the GitHub Actions runner (`expo prebuild` → gradle,
+release-signed from secrets); store builds still go through EAS. No local
+Xcode/Android Studio needed. Workflows live in `.github/workflows/`.
 
 ## Workflows
 
 | Workflow | Trigger | Output |
 |---|---|---|
 | `ci.yml` | PRs + pushes touching `mobile/**` or `api/**` | typecheck, lint, unit tests, expo-doctor |
-| `android-apk.yml` | push to `master` touching `mobile/**`, manual | internal APK artifact `nipange-apk` |
+| `android-apk.yml` | manual, tag `apk-v*` | signed APK → GitHub Release `nipange.apk` |
 | `ios-build.yml` | manual only | scaffold — fails fast until Apple creds exist |
 | `release.yml` | tag `mobile-v*`, manual | production AAB + iOS production build via EAS |
+
+## Tester APK link
+
+`android-apk.yml` publishes the APK to the repo's **latest GitHub Release**,
+so the public link is stable:
+
+```
+https://github.com/Collinskib/tukutane/releases/latest/download/nipange.apk
+```
+
+Send that to testers; it always serves the newest build. Rebuild anytime
+with Actions → Test APK → Run workflow (no EAS quota involved).
 
 ## Secrets
 
 | Secret | Used by | Source |
 |---|---|---|
-| `EXPO_TOKEN` | all EAS workflows | https://expo.dev/settings/access-tokens |
+| `ANDROID_KEYSTORE_B64` | `android-apk.yml` signing | base64 of the release `.p12` keystore |
+| `KEYSTORE_PASSWORD` / `KEY_PASSWORD` / `KEY_ALIAS` | `android-apk.yml` signing | keystore credentials |
+| `EXPO_TOKEN` | EAS workflows (`release.yml`) | https://expo.dev/settings/access-tokens |
 | `APPLE_TEAM_ID` | iOS | Apple Developer → Membership |
 | ASC API key vars | iOS submit (later) | App Store Connect → API keys |
 
-EAS holds the Android keystore remotely (generated on first `apk` build) —
-nothing sensitive is committed.
+The APK keystore lives only in the secrets — nothing sensitive is committed.
+Its signing cert **SHA-1 `6F:42:C6:6B:9A:83:7C:DB:A1:54:5D:01:6F:46:2E:60:7A:07:D5:05`
+must be registered as an Android OAuth client** for package `ke.co.nipange`
+in Google Cloud (same project as `googleWebClientId`) or Google sign-in will
+fail inside the APK.
 
 ## EAS profiles (`eas.json`)
 
 | Profile | Purpose |
 |---|---|
 | `development` | dev-client build for native-module testing (e.g. Google sign-in) |
-| `apk` | downloadable internal APK — what `android-apk.yml` runs |
+| `apk` | downloadable internal APK (EAS fallback — `android-apk.yml` builds on the runner instead) |
 | `production` | store builds: AAB for Play, `.ipa` for iOS; `autoIncrement` |
 
 ## Releasing
