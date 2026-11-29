@@ -368,11 +368,11 @@ main{margin-top:0;margin-bottom:0;min-width:0;width:100%;flex:1}
 .thread.selmode .thread-head{display:none}
 .bubble.sel{box-shadow:0 0 0 2px var(--accent)}
 .bubble.sel .msgmenu{opacity:0!important;pointer-events:none}
-.thread.selmode .msgs .bubble{cursor:pointer}
+.thread.selmode .msgs .bubble,.echat.selmode .msgs .bubble{cursor:pointer}
 .selcheck{position:absolute;left:-15px;top:50%;transform:translateY(-50%);width:14px;height:14px;margin:0;accent-color:var(--accent);opacity:0;transition:opacity var(--dur-fast);cursor:pointer}
-.bubble:hover .selcheck,.thread.selmode .selcheck{opacity:1}
+.bubble:hover .selcheck,.thread.selmode .selcheck,.echat.selmode .selcheck{opacity:1}
 @media(pointer:coarse){.selcheck{opacity:.45}}
-#deldlg .actions{justify-content:flex-start;flex-wrap:wrap}
+#deldlg .actions,#edeldlg .actions{justify-content:flex-start;flex-wrap:wrap}
 .msg-quote{display:block;border-left:3px solid var(--accent);background:rgba(0,0,0,.05);border-radius:8px;padding:4px 9px;margin-bottom:4px;cursor:pointer}
 .msg-quote b{display:block;font-size:11px;font-weight:700}
 .msg-quote i{display:block;font-size:12px;opacity:.8;font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
