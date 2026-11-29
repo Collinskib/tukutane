@@ -257,8 +257,8 @@ const s = StyleSheet.create({
   swatches: { flexDirection: 'row', justifyContent: 'center', gap: 12, paddingTop: 16 },
   swatch: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: 'rgba(255,255,255,0.35)' },
   swatchOn: { borderColor: '#fff', transform: [{ scale: 1.15 }] },
-  tools: { flexDirection: 'row', justifyContent: 'center', gap: 12, padding: 18 },
-  tool: { paddingVertical: 12, paddingHorizontal: 18, borderRadius: 99, backgroundColor: 'rgba(255,255,255,0.12)' },
+  tools: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, padding: 18 },
+  tool: { paddingVertical: 12, paddingHorizontal: 16, borderRadius: 99, backgroundColor: 'rgba(255,255,255,0.12)' },
   toolGo: { backgroundColor: C.accent },
   toolTxt: { color: '#fff', fontSize: 15, fontWeight: '600' },
 });
