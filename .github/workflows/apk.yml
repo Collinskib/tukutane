@@ -1,11 +1,17 @@
 name: Test APK
 
-# Builds a sideloadable Android APK via EAS and publishes it as a GitHub
-# Release asset — the public tester link stays stable at:
+# Builds a sideloadable, release-signed Android APK on the runner (expo prebuild
+# → gradle assembleRelease — no EAS quota needed) and publishes it as a GitHub
+# Release asset. The public tester link stays stable at:
 #   https://github.com/Collinskib/tukutane/releases/latest/download/nipange.apk
 #
 # Trigger manually (Actions → Test APK → Run workflow) or push an `apk-v*` tag.
-# Required secrets: EXPO_TOKEN (already used by release.yml).
+#
+# Required secrets (repo):
+#   ANDROID_KEYSTORE_B64 — base64 PKCS12 keystore used to sign the APK
+#   KEYSTORE_PASSWORD / KEY_PASSWORD / KEY_ALIAS — keystore credentials
+# The signing cert's SHA-1 must be registered as an Android OAuth client for
+# package ke.co.nipange in Google Cloud for Google sign-in to work.
 
 on:
   push:
@@ -17,16 +23,13 @@ permissions:
 
 jobs:
   apk:
-    name: Android APK (EAS) → GitHub Release
+    name: Android APK → GitHub Release
     runs-on: ubuntu-latest
+    env:
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
     steps:
-      - name: Check for EXPO_TOKEN
-        run: |
-          if [ -z "${{ secrets.EXPO_TOKEN }}" ]; then
-            echo "::error::Set the EXPO_TOKEN repo secret (https://expo.dev/settings/access-tokens)."
-            exit 1
-          fi
-
       - uses: actions/checkout@v5
 
       - uses: actions/setup-node@v6
@@ -35,10 +38,12 @@ jobs:
           cache: npm
           cache-dependency-path: mobile/package-lock.json
 
-      - uses: expo/expo-github-action@v8
+      - uses: actions/setup-java@v4
         with:
-          eas-version: latest
-          token: ${{ secrets.EXPO_TOKEN }}
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
 
       - name: Install dependencies
         working-directory: mobile
@@ -50,17 +55,43 @@ jobs:
           npx tsc --noEmit
           npx expo lint
 
-      - name: Build Android APK
+      - name: Decode signing keystore
         working-directory: mobile
-        run: npx eas-cli build -p android --profile apk --non-interactive --wait --json > ../eas-apk.json
+        run: echo "${{ secrets.ANDROID_KEYSTORE_B64 }}" | base64 -d > android-keystore.p12
 
-      - name: Download APK
+      - name: Generate native project (prebuild)
+        working-directory: mobile
+        env:
+          CI: '1'
+        run: npx expo prebuild --platform android --clean
+
+      - name: Wire release signing
+        working-directory: mobile
         run: |
-          URL=$(jq -r '(.[0] // .).artifacts.buildUrl // empty' eas-apk.json)
-          if [ -z "$URL" ]; then
-            echo "::error::No APK URL in eas build output."; cat eas-apk.json; exit 1
-          fi
-          curl -fSL "$URL" -o nipange.apk
+          mv android-keystore.p12 android/app/release.p12
+          python3 - <<'PY'
+          gradle = open('android/app/build.gradle').read()
+          block = """        release {
+                    storeFile file('release.p12')
+                    storePassword System.getenv('KEYSTORE_PASSWORD')
+                    keyAlias System.getenv('KEY_ALIAS')
+                    keyPassword System.getenv('KEY_PASSWORD')
+                    storeType 'PKCS12'
+                }
+        """
+          assert 'signingConfigs' in gradle
+          gradle = gradle.replace('signingConfigs {', 'signingConfigs {\n' + block, 1)
+          gradle = gradle.replace('signingConfigs.debug', 'signingConfigs.release')
+          open('android/app/build.gradle', 'w').write(gradle)
+          PY
+
+      - name: Build release APK
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Collect APK
+        run: |
+          cp mobile/android/app/build/outputs/apk/release/app-release.apk nipange.apk
           ls -lh nipange.apk
 
       - name: Publish GitHub Release
