@@ -173,7 +173,9 @@ export default function Auth() {
         )}
 
         {googleCidConfigured && Platform.OS !== 'web' && (
-          <Btn label="Continue with Google" ghost onPress={googleSignIn} disabled={busy} />
+          <View style={{ marginTop: 22 }}>
+            <Btn label="Continue with Google" ghost onPress={googleSignIn} disabled={busy} />
+          </View>
         )}
       </ScrollView>
     </KeyboardAvoidingView>

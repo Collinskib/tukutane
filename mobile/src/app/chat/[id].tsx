@@ -548,6 +548,32 @@ export default function ChatThread() {
           }}
         />
 
+        {replying && (
+          <View style={s.editBar}>
+            <Text style={s.replyArrow}>↩</Text>
+            <View style={{ flex: 1, minWidth: 0, borderLeftWidth: 3, borderLeftColor: C.accent, paddingLeft: 8 }}>
+              <Text numberOfLines={1} style={[s.editTxt, { fontWeight: '700' }]}>
+                {replying.mine ? 'You' : (other?.name ?? 'them')}
+              </Text>
+              <Text numberOfLines={1} style={s.editTxt}>
+                {replying.body || (replying.attKind === 'image' ? '📷 Photo' : replying.attKind === 'audio' ? '🎤 Voice note' : replying.attKind === 'video' ? '🎬 Video' : '📄 File')}
+              </Text>
+            </View>
+            <Pressable onPress={() => setReplying(null)} hitSlop={8}>
+              <Text style={{ color: C.soft, fontSize: 15, fontWeight: '700' }}>✕</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {editing && (
+          <View style={s.editBar}>
+            <Text style={s.editTxt}>✏️ Editing message</Text>
+            <Pressable onPress={() => { setEditing(null); setBody(''); }} hitSlop={8}>
+              <Text style={{ color: C.soft, fontSize: 15, fontWeight: '700' }}>✕</Text>
+            </Pressable>
+          </View>
+        )}
+
         {recording ? (
           <View style={s.composer}>
             <View style={s.recPill}>
@@ -587,32 +613,6 @@ export default function ChatThread() {
                 <Text style={{ fontSize: 17 }}>🎤</Text>
               </Pressable>
             )}
-          </View>
-        )}
-
-        {replying && (
-          <View style={s.editBar}>
-            <Text style={s.replyArrow}>↩</Text>
-            <View style={{ flex: 1, minWidth: 0, borderLeftWidth: 3, borderLeftColor: C.accent, paddingLeft: 8 }}>
-              <Text numberOfLines={1} style={[s.editTxt, { fontWeight: '700' }]}>
-                {replying.mine ? 'You' : (other?.name ?? 'them')}
-              </Text>
-              <Text numberOfLines={1} style={s.editTxt}>
-                {replying.body || (replying.attKind === 'image' ? '📷 Photo' : replying.attKind === 'audio' ? '🎤 Voice note' : replying.attKind === 'video' ? '🎬 Video' : '📄 File')}
-              </Text>
-            </View>
-            <Pressable onPress={() => setReplying(null)} hitSlop={8}>
-              <Text style={{ color: C.soft, fontSize: 15, fontWeight: '700' }}>✕</Text>
-            </Pressable>
-          </View>
-        )}
-
-        {editing && (
-          <View style={s.editBar}>
-            <Text style={s.editTxt}>✏️ Editing message</Text>
-            <Pressable onPress={() => { setEditing(null); setBody(''); }} hitSlop={8}>
-              <Text style={{ color: C.soft, fontSize: 15, fontWeight: '700' }}>✕</Text>
-            </Pressable>
           </View>
         )}
 
