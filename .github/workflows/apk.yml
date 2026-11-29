@@ -69,21 +69,9 @@ jobs:
         working-directory: mobile
         run: |
           mv android-keystore.p12 android/app/release.p12
-          python3 - <<'PY'
-          gradle = open('android/app/build.gradle').read()
-          block = """        release {
-                    storeFile file('release.p12')
-                    storePassword System.getenv('KEYSTORE_PASSWORD')
-                    keyAlias System.getenv('KEY_ALIAS')
-                    keyPassword System.getenv('KEY_PASSWORD')
-                    storeType 'PKCS12'
-                }
-        """
-          assert 'signingConfigs' in gradle
-          gradle = gradle.replace('signingConfigs {', 'signingConfigs {\n' + block, 1)
-          gradle = gradle.replace('signingConfigs.debug', 'signingConfigs.release')
-          open('android/app/build.gradle', 'w').write(gradle)
-          PY
+          sed -i "s|signingConfigs {|signingConfigs {\n        release {\n            storeFile file('release.p12')\n            storePassword System.getenv('KEYSTORE_PASSWORD')\n            keyAlias System.getenv('KEY_ALIAS')\n            keyPassword System.getenv('KEY_PASSWORD')\n            storeType 'PKCS12'\n        }|" android/app/build.gradle
+          sed -i 's|signingConfigs\.debug|signingConfigs.release|g' android/app/build.gradle
+          grep -n 'signingConfigs' android/app/build.gradle | head
 
       - name: Build release APK
         working-directory: mobile/android
