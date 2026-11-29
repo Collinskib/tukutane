@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { showAlert } from '../../lib/sheet';
 import { router, useLocalSearchParams } from 'expo-router';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
@@ -68,7 +69,7 @@ export default function EventEdit() {
         const d = await api('event', { id });
         if (d.event.seriesId) {
           body.scope = await new Promise<string>((resolve) =>
-            Alert.alert('Apply changes', 'This is a repeating event.', [
+            showAlert('Apply changes', 'This is a repeating event.', [
               { text: 'This date only', onPress: () => resolve('one') },
               { text: 'Whole series', onPress: () => resolve('series') },
             ]));

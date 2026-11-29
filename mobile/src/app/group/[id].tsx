@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { showAlert } from '../../lib/sheet';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/store';
@@ -26,7 +27,7 @@ export default function GroupDetail() {
 
   const act = async (action: string, uid?: number) => {
     try { await api('group', {}, { id: Number(id), do: action, uid }); load(); }
-    catch (e: any) { Alert.alert('Oops', e.message); }
+    catch (e: any) { showAlert('Oops', e.message); }
   };
 
   return (
@@ -44,7 +45,7 @@ export default function GroupDetail() {
           {my?.status === 'active' && !isCreator && <Btn label="Leave" ghost onPress={() => act('leave')} />}
           {isAdmin && <Btn label="Edit group" small ghost onPress={() => router.push({ pathname: '/group/edit', params: { id } })} />}
           {isCreator && <Btn label="Delete" small ghost warn onPress={() =>
-            Alert.alert('Delete this group?', 'For everyone.', [
+            showAlert('Delete this group?', 'For everyone.', [
               { text: 'Keep', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => act('delete').then(() => router.back()) },
             ])} />}
         </View>

@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useFonts, PlayfairDisplay_700Bold, PlayfairDisplay_900Black } from '@expo-google-fonts/playfair-display';
 import * as SplashScreen from 'expo-splash-screen';
 import { AuthProvider, useAuth } from '../lib/store';
+import { SheetHost } from '../lib/sheet';
 import { listenForPushTaps, setupNotificationActions } from '../lib/push';
 import { C } from '../lib/theme';
 
@@ -49,6 +50,7 @@ export default function Root() {
     <AuthProvider>
       <StatusBar style="dark" />
       <Gate />
+      <SheetHost />
     </AuthProvider>
   );
 }

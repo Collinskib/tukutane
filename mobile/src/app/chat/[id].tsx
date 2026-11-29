@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, FlatList, Image, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Image, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { showAlert } from '../../lib/sheet';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEventListener } from 'expo';
 import * as ImagePicker from 'expo-image-picker';
@@ -148,7 +149,7 @@ function ViewOnceBubble({ m, onOpened }: { m: Msg; onOpened: (id: number, uri: s
     <Pressable style={({ pressed }) => [b.onceBtn, pressed && { opacity: 0.85 }]} disabled={busy} onPress={async () => {
       setBusy(true);
       try { onOpened(m.id, await fetchViewOnce(m.id)); }
-      catch (e: any) { Alert.alert('Could not open', e?.message ?? 'It may already be viewed'); setBusy(false); }
+      catch (e: any) { showAlert('Could not open', e?.message ?? 'It may already be viewed'); setBusy(false); }
     }}>
       <Text style={b.onceTxt}>🔥 {label} — {busy ? 'opening…' : 'tap to open'}</Text>
     </Pressable>
@@ -231,7 +232,7 @@ export default function ChatThread() {
       try {
         await api('messages', {}, { conv: Number(id), do: 'edit', id: mid, body: b });
         setItems((old) => old.map((m) => m.id === mid ? { ...m, body: b, edited: true } : m));
-      } catch (e: any) { Alert.alert('Couldn’t edit', e.message); setEditing(editing); setBody(b); }
+      } catch (e: any) { showAlert('Couldn’t edit', e.message); setEditing(editing); setBody(b); }
       return;
     }
     if (!b && !att) return;
@@ -247,7 +248,7 @@ export default function ChatThread() {
       lastId.current = d.message.id;
       setItems((old) => [...old, d.message]);
     } catch (e: any) {
-      Alert.alert('Couldn’t send', e.message);
+      showAlert('Couldn’t send', e.message);
       setBody(b); setAtt(a); setOnce(vo);
     }
   };
@@ -266,7 +267,7 @@ export default function ChatThread() {
     const chosen = items.filter((m) => sel.has(m.id));
     const allMine = chosen.length > 0 && chosen.every((m) => m.mine && !m.deleted);
     const n = sel.size;
-    Alert.alert(`Delete ${n} message${n === 1 ? '' : 's'}?`, '', [
+    showAlert(`Delete ${n} message${n === 1 ? '' : 's'}?`, '', [
       { text: 'Cancel', style: 'cancel' as const },
       { text: 'Delete for me', onPress: () => delSelGo('me') },
       ...(allMine ? [{ text: 'Delete for everyone', style: 'destructive' as const, onPress: () => delSelGo('everyone') }] : []),
@@ -284,7 +285,7 @@ export default function ChatThread() {
         setItems((old) => old.map((m) => gone.has(m.id)
           ? { ...m, deleted: true, body: '', att: undefined, attKind: undefined } : m));
       }
-    } catch (e: any) { Alert.alert('Couldn’t delete', e.message); }
+    } catch (e: any) { showAlert('Couldn’t delete', e.message); }
   };
   const replySel = () => {
     const m = items.find((x) => sel.has(x.id));
@@ -295,13 +296,13 @@ export default function ChatThread() {
     const m = items.find((x) => sel.has(x.id));
     if (!m) return;
     setSel(new Set());
-    Alert.alert(`Report ${other?.name ?? 'this user'}'s message?`, 'Tell us briefly what’s wrong.', [
+    showAlert(`Report ${other?.name ?? 'this user'}'s message?`, 'Tell us briefly what’s wrong.', [
       { text: 'Cancel', style: 'cancel' as const },
       ...['Spam', 'Harassment', 'Unsafe or harmful'].map((reason) => ({
         text: reason,
         onPress: async () => {
-          try { await api('report', {}, { type: 'message', id: m.id, reason }); Alert.alert('Report sent', 'Thanks — we’ll review it.'); }
-          catch (e: any) { Alert.alert('Couldn’t report', e.message); }
+          try { await api('report', {}, { type: 'message', id: m.id, reason }); showAlert('Report sent', 'Thanks — we’ll review it.'); }
+          catch (e: any) { showAlert('Couldn’t report', e.message); }
         },
       })),
     ]);
@@ -343,13 +344,13 @@ export default function ChatThread() {
       return;
     }
     const { granted } = await requestRecordingPermissionsAsync();
-    if (!granted) { Alert.alert('Microphone needed', 'Allow mic access to send voice notes.'); return; }
+    if (!granted) { showAlert('Microphone needed', 'Allow mic access to send voice notes.'); return; }
     try {
       await recorder.prepareToRecordAsync();
       recorder.record();
       setRecording(true); setRecSecs(0);
       recTimer.current = setInterval(() => setRecSecs((x) => x + 1), 1000);
-    } catch { Alert.alert('Could not record', 'Try again.'); }
+    } catch { showAlert('Could not record', 'Try again.'); }
   };
 
   const cancelRecord = async () => {
@@ -358,7 +359,7 @@ export default function ChatThread() {
     try { await recorder.stop(); } catch { /* nothing staged */ }
   };
 
-  const attach = () => Alert.alert('Attach', '', [
+  const attach = () => showAlert('Attach', '', [
     { text: '📷  Photo', onPress: pickImage },
     { text: '🎬  Video', onPress: pickVideo },
     { text: '🎤  Voice note', onPress: toggleRecord },
@@ -366,11 +367,11 @@ export default function ChatThread() {
     { text: 'Cancel', style: 'cancel' },
   ]);
 
-  const menu = () => other && Alert.alert(other.name, '', [
+  const menu = () => other && showAlert(other.name, '', [
     { text: muted ? '🔔  Unmute' : '🔕  Mute', onPress: () => api('messages', {}, { conv: Number(id), do: 'mute', on: !muted }).then(() => setMuted(!muted)) },
     { text: '👤  View profile', onPress: () => router.push(`/user/${other.id}`) },
     {
-      text: '🚫  Block', style: 'destructive', onPress: () => Alert.alert(`Block ${other.name}?`, 'You won’t see or message each other.', [
+      text: '🚫  Block', style: 'destructive', onPress: () => showAlert(`Block ${other.name}?`, 'You won’t see or message each other.', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Block', style: 'destructive', onPress: () => api('friend', {}, { uid: other.id, do: 'block' }).then(() => router.back()) },
       ]),

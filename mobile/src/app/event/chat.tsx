@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { showAlert } from '../../lib/sheet';
 import { router, useLocalSearchParams } from 'expo-router';
 import { api } from '../../lib/api';
 import { Avatar, Screen } from '../../components/ui';
@@ -68,7 +69,7 @@ export default function EventChat() {
       try {
         await api('event-chat', {}, { id: Number(id), do: 'edit', mid, body: b });
         setItems((old) => old.map((m) => m.id === mid ? { ...m, body: b, edited: true } : m));
-      } catch (e: any) { Alert.alert('Couldn’t edit', e.message); setEditing(editing); setBody(b); }
+      } catch (e: any) { showAlert('Couldn’t edit', e.message); setEditing(editing); setBody(b); }
       return;
     }
     if (!b) return;
@@ -94,7 +95,7 @@ export default function EventChat() {
   const delSel = () => {
     const chosen = items.filter((m) => sel.has(m.id));
     const allDeletable = chosen.length > 0 && chosen.every((m) => (m.mine || isHost) && !m.deleted);
-    Alert.alert(`Delete ${sel.size} message${sel.size === 1 ? '' : 's'}?`, '', [
+    showAlert(`Delete ${sel.size} message${sel.size === 1 ? '' : 's'}?`, '', [
       { text: 'Cancel', style: 'cancel' as const },
       { text: 'Delete for me', onPress: () => delSelGo('me') },
       ...(allDeletable ? [{ text: 'Delete for everyone', style: 'destructive' as const, onPress: () => delSelGo('everyone') }] : []),
@@ -111,7 +112,7 @@ export default function EventChat() {
         const gone = new Set<number>(d.deleted ?? []);
         setItems((old) => old.map((m) => gone.has(m.id) ? { ...m, deleted: true, body: '' } : m));
       }
-    } catch (e: any) { Alert.alert('Couldn’t delete', e.message); }
+    } catch (e: any) { showAlert('Couldn’t delete', e.message); }
   };
 
   const replySel = () => {
@@ -123,13 +124,13 @@ export default function EventChat() {
     const m = items.find((x) => sel.has(x.id));
     if (!m) return;
     setSel(new Set());
-    Alert.alert(`Report ${m.name}'s message?`, 'Tell us briefly what’s wrong.', [
+    showAlert(`Report ${m.name}'s message?`, 'Tell us briefly what’s wrong.', [
       { text: 'Cancel', style: 'cancel' as const },
       ...['Spam', 'Harassment', 'Unsafe or harmful'].map((reason) => ({
         text: reason,
         onPress: async () => {
-          try { await api('report', {}, { type: 'event_message', id: m.id, reason }); Alert.alert('Report sent', 'Thanks — we’ll review it.'); }
-          catch (e: any) { Alert.alert('Couldn’t report', e.message); }
+          try { await api('report', {}, { type: 'event_message', id: m.id, reason }); showAlert('Report sent', 'Thanks — we’ll review it.'); }
+          catch (e: any) { showAlert('Couldn’t report', e.message); }
         },
       })),
     ]);

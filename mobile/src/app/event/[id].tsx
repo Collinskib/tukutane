@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { showAlert } from '../../lib/sheet';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { api, imgUrl } from '../../lib/api';
 import { useAuth } from '../../lib/store';
@@ -37,9 +38,9 @@ export default function EventDetail() {
     try {
       const r = await api('rsvp', {}, { id: ev.id, action });
       await load();
-      if (action === 'join' && r.result === 'full') Alert.alert('Full', 'This event is full — you can join the waitlist.');
+      if (action === 'join' && r.result === 'full') showAlert('Full', 'This event is full — you can join the waitlist.');
     } catch (e: any) {
-      Alert.alert('Oops', e.message);
+      showAlert('Oops', e.message);
     }
     setBusy(false);
   };
@@ -52,9 +53,9 @@ export default function EventDetail() {
   const inviteFriend = async (uid: number) => {
     try {
       await api('invite', {}, { id: ev.id, uid });
-      Alert.alert('Sent', 'Invitation sent.');
+      showAlert('Sent', 'Invitation sent.');
       load();
-    } catch (e: any) { Alert.alert('Oops', e.message); }
+    } catch (e: any) { showAlert('Oops', e.message); }
   };
 
   const cancelEvent = () => {
@@ -65,7 +66,7 @@ export default function EventDetail() {
     } else {
       opts.push({ text: 'Cancel event', style: 'destructive', onPress: () => api('event-cancel', {}, { id: ev.id }).then(load) });
     }
-    Alert.alert('Cancel this event?', 'Attendees will be notified.', opts);
+    showAlert('Cancel this event?', 'Attendees will be notified.', opts);
   };
 
   return (
@@ -197,7 +198,7 @@ export default function EventDetail() {
             <Btn label="Send report" small ghost onPress={async () => {
               await api('report', {}, { type: 'gathering', id: ev.id, reason: report });
               setShowReport(false); setReport('');
-              Alert.alert('Reported', 'Our team will review it.');
+              showAlert('Reported', 'Our team will review it.');
             }} />
           </View>
         )}

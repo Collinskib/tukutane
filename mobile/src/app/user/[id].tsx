@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { showAlert } from '../../lib/sheet';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/store';
@@ -29,14 +30,14 @@ export default function UserProfile() {
 
   const act = async (action: string) => {
     try { await api('friend', {}, { uid: u.id, do: action }); load(); }
-    catch (e: any) { Alert.alert('Oops', e.message); }
+    catch (e: any) { showAlert('Oops', e.message); }
   };
 
   const message = async () => {
     try {
       const r = await api('conversation', {}, { uid: u.id });
       router.push(`/chat/${r.conv}`);
-    } catch (e: any) { Alert.alert('Oops', e.message); }
+    } catch (e: any) { showAlert('Oops', e.message); }
   };
 
   return (
@@ -83,7 +84,7 @@ export default function UserProfile() {
                 )}
                 {rel?.status === 'accepted' && <Btn label="Remove" small ghost onPress={() => act('remove')} />}
                 <Btn label={d.following ? 'Following ✓' : 'Follow'} small ghost onPress={() => act(d.following ? 'unfollow' : 'follow')} />
-                <Btn label="Block" small ghost warn onPress={() => Alert.alert('Block ' + u.name + '?', '', [
+                <Btn label="Block" small ghost warn onPress={() => showAlert('Block ' + u.name + '?', '', [
                   { text: 'Cancel', style: 'cancel' }, { text: 'Block', style: 'destructive', onPress: () => act('block') },
                 ])} />
               </>
@@ -109,7 +110,7 @@ export default function UserProfile() {
                 <Btn label="Send report" small ghost onPress={async () => {
                   await api('report', {}, { type: 'user', id: u.id, reason: report });
                   setShowReport(false); setReport('');
-                  Alert.alert('Reported', 'Our team will review it.');
+                  showAlert('Reported', 'Our team will review it.');
                 }} />
               </View>
             )}

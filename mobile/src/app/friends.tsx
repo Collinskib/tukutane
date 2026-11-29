@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { showAlert } from '../lib/sheet';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '../lib/api';
 import { Avatar, Btn, Card, Empty, Loading, Screen } from '../components/ui';
@@ -18,7 +19,7 @@ export default function Friends() {
 
   const act = async (uid: number, action: string) => {
     try { await api('friend', {}, { uid, do: action }); load(); }
-    catch (e: any) { Alert.alert('Oops', e.message); }
+    catch (e: any) { showAlert('Oops', e.message); }
   };
 
   const Row = ({ p, children }: { p: F; children?: React.ReactNode }) => (

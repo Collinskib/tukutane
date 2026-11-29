@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { showAlert } from '../lib/sheet';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { api } from '../lib/api';
@@ -48,7 +49,7 @@ export default function Profile() {
     setErr(''); setBusy(true);
     try {
       await api('password', {}, { current: pwF.current, new: pwF.new });
-      Alert.alert('Done', 'Password changed.');
+      showAlert('Done', 'Password changed.');
       setPw(false); setPwF({ current: '', new: '' });
     } catch (e: any) { setErr(e.message); }
     setBusy(false);
@@ -56,7 +57,7 @@ export default function Profile() {
 
   const resendVerify = async () => {
     // site's verify.php resend is session-based; hit it via API? no — show info
-    Alert.alert('Check your inbox', 'Open nipange.co.ke/verify.php in a browser while logged in to resend the link, or use the link we already emailed you.');
+    showAlert('Check your inbox', 'Open nipange.co.ke/verify.php in a browser while logged in to resend the link, or use the link we already emailed you.');
   };
 
   return (
@@ -100,7 +101,7 @@ export default function Profile() {
               <MenuRow label="Notifications" onPress={() => router.push('/notifications')} />
               <MenuRow label="Change password" onPress={() => setPw(true)} />
               <MenuRow label="Log out" warn onPress={() =>
-                Alert.alert('Log out?', '', [
+                showAlert('Log out?', '', [
                   { text: 'Stay', style: 'cancel' },
                   { text: 'Log out', style: 'destructive', onPress: async () => { await logout(); router.replace('/auth'); } },
                 ])} />
