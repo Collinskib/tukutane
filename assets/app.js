@@ -158,6 +158,68 @@
     });
   });
 
+  // Photo crop editor for file inputs [data-crop] — pan/zoom/rotate, 512px out
+  document.querySelectorAll('input[type=file][data-crop]').forEach(function (inp) {
+    var dlg = document.getElementById('cropdlg');
+    if (!dlg) return;
+    var img = dlg.querySelector('.cropimg'), view = dlg.querySelector('.cropview'), range = dlg.querySelector('.cropzoom');
+    var natW = 0, natH = 0, rot = 0, zoom = 1, off = { x: 0, y: 0 }, file = null;
+    var V = function () { return view.clientWidth; };
+    var fit = function () { return V() / Math.min(natW, natH); };
+    var dims = function (r, z) { var f = fit() * z, w = natW * f, h = natH * f; return r % 180 ? { w: h, h: w } : { w: w, h: h }; };
+    var clampPt = function (x, y, z, r) {
+      var d = dims(r === undefined ? rot : r, z === undefined ? zoom : z), v = V();
+      return { x: Math.max(-(d.w - v) / 2, Math.min((d.w - v) / 2, x)), y: Math.max(-(d.h - v) / 2, Math.min((d.h - v) / 2, y)) };
+    };
+    var render = function () {
+      var f = fit() * zoom, w = natW * f, h = natH * f, v = V();
+      img.style.width = w + 'px'; img.style.height = h + 'px';
+      img.style.left = (v - w) / 2 + off.x + 'px'; img.style.top = (v - h) / 2 + off.y + 'px';
+      img.style.transform = 'rotate(' + rot + 'deg)';
+    };
+    var setZoom = function (z) { zoom = Math.max(1, Math.min(4, z)); off = clampPt(off.x, off.y); range.value = zoom; render(); };
+
+    inp.addEventListener('change', function () {
+      if (inp.dataset.done) { inp.dataset.done = ''; return; }
+      file = inp.files[0];
+      if (!file) return;
+      var probe = new Image();
+      probe.onload = function () {
+        natW = probe.naturalWidth; natH = probe.naturalHeight;
+        rot = 0; zoom = 1; off = { x: 0, y: 0 };
+        img.src = probe.src; render();
+        if (!dlg.open) dlg.showModal();
+      };
+      probe.src = URL.createObjectURL(file);
+    });
+
+    var drag = null;
+    view.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY, ox: off.x, oy: off.y }; view.setPointerCapture(e.pointerId); });
+    view.addEventListener('pointermove', function (e) { if (drag) { off = clampPt(drag.ox + e.clientX - drag.x, drag.oy + e.clientY - drag.y); render(); } });
+    view.addEventListener('pointerup', function () { drag = null; });
+    view.addEventListener('wheel', function (e) { e.preventDefault(); setZoom(zoom - e.deltaY * 0.003); }, { passive: false });
+    range.addEventListener('input', function () { setZoom(parseFloat(range.value)); });
+    dlg.querySelector('.rotl').addEventListener('click', function () { rot = (rot + 270) % 360; off = clampPt(off.x, off.y); render(); });
+    dlg.querySelector('.rotr').addEventListener('click', function () { rot = (rot + 90) % 360; off = clampPt(off.x, off.y); render(); });
+    dlg.querySelector('.cropcancel').addEventListener('click', function () { inp.value = ''; dlg.close(); });
+    dlg.querySelector('.cropok').addEventListener('click', function () {
+      var rW = rot % 180 ? natH : natW, rH = rot % 180 ? natW : natH;
+      var px = fit() * zoom, crop = V() / px;
+      var ox = rW / 2 - crop / 2 - off.x / px, oy = rH / 2 - crop / 2 - off.y / px;
+      var t = document.createElement('canvas'); t.width = rW; t.height = rH;
+      var tc = t.getContext('2d'); tc.translate(rW / 2, rH / 2); tc.rotate(rot * Math.PI / 180); tc.drawImage(img, -natW / 2, -natH / 2);
+      var out = document.createElement('canvas'); out.width = out.height = 512;
+      out.getContext('2d').drawImage(t, Math.max(0, ox), Math.max(0, oy), crop, crop, 0, 0, 512, 512);
+      out.toBlob(function (b) {
+        var f2 = new File([b], (file.name || 'photo').replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
+        var dt = new DataTransfer(); dt.items.add(f2); inp.files = dt.files;
+        inp.dataset.done = '1';
+        inp.dispatchEvent(new Event('change'));
+        dlg.close();
+      }, 'image/jpeg', 0.9);
+    });
+  });
+
   // Password visibility toggles
   document.querySelectorAll('.pw-wrap .peek').forEach(function (b) {
     b.addEventListener('click', function () {

@@ -117,6 +117,16 @@ function EditorInner({ uri, onDone, onCancel }: {
     } catch { /* keep original */ } finally { setBusy(false); }
   };
 
+  const applyRotate = async (deg: number) => {
+    setBusy(true);
+    try {
+      const r = await ImageManipulator.manipulateAsync(img, [{ rotate: deg }], { compress: 0.92, format: ImageManipulator.SaveFormat.JPEG });
+      setHistory((h) => [...h, img]);
+      setImg(r.uri); setStrokes([]); setCrop(null); cropStart.current = null; setMode('none');
+      Image.getSize(r.uri, (w, h) => setNat({ w, h }), () => {});
+    } catch { /* keep original */ } finally { setBusy(false); }
+  };
+
   // Freehand highlight strokes, recorded in stage coords and drawn via Svg.
   // Fresh responder per render → closures always see current state.
   const drawPan = PanResponder.create({
@@ -222,6 +232,7 @@ function EditorInner({ uri, onDone, onCancel }: {
       ) : (
         <View style={s.tools}>
           <Pressable onPress={enterCrop} style={s.tool}><Text style={s.toolTxt}>✂ Crop</Text></Pressable>
+          <Pressable onPress={() => applyRotate(-90)} style={s.tool}><Text style={s.toolTxt}>⟲ Rotate</Text></Pressable>
           <Pressable onPress={() => setMode('draw')} style={s.tool}><Text style={s.toolTxt}>🖍 Highlight</Text></Pressable>
           <Pressable onPress={undo} disabled={!history.length} style={[s.tool, !history.length && { opacity: 0.4 }]}>
             <Text style={s.toolTxt}>↩ Undo</Text>

@@ -91,7 +91,7 @@ site_header();
     <input type="hidden" name="do" value="save">
     <div class="field"><label>Photo</label>
       <img id="photoprev" class="imgprev" <?= $u['photo'] ? 'src="' . img_url($u['photo'], 160) . '"' : 'hidden' ?> alt="">
-      <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" data-preview="#photoprev"></div>
+      <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" data-preview="#photoprev" data-crop="1"></div>
     <div class="field"><label>Name</label><input name="name" required maxlength="60" value="<?= e($u['name']) ?>"></div>
     <div class="field"><label>Bio</label><textarea name="bio" maxlength="300" rows="3"
         placeholder="A line about you"><?= e($u['bio']) ?></textarea></div>
@@ -128,6 +128,20 @@ site_header();
   </form>
   </div>
 </section>
+
+<dialog id="cropdlg">
+  <h3>Edit photo</h3>
+  <div class="cropview"><img class="cropimg" draggable="false" alt=""></div>
+  <div class="croptools">
+    <button type="button" class="icon-btn rotl" title="Rotate left">⟲</button>
+    <button type="button" class="icon-btn rotr" title="Rotate right">⟳</button>
+    <input type="range" class="cropzoom" min="1" max="4" step="0.01" value="1" aria-label="Zoom">
+  </div>
+  <div class="actions">
+    <button type="button" class="btn-ghost cropcancel">Cancel</button>
+    <button type="button" class="btn-block cropok">Use photo</button>
+  </div>
+</dialog>
 
 <section class="hl-sec">
   <header class="hl-h"><span class="a-eyebrow">Security</span><h2>Change password</h2></header>

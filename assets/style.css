@@ -558,3 +558,15 @@ input,select,textarea{max-width:100%}
 .emojigrid button:active{transform:scale(.85)}
 
 
+
+/* photo crop editor */
+.cropview{position:relative;width:100%;aspect-ratio:1;overflow:hidden;border-radius:var(--r-input);background:#0a1a13;touch-action:none;cursor:grab}
+.cropview:active{cursor:grabbing}
+.cropview::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid rgba(255,255,255,.75);pointer-events:none}
+.cropimg{position:absolute;max-width:none;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.croptools{display:flex;align-items:center;gap:10px;margin:14px 0}
+.croptools .icon-btn{font-size:22px;padding:8px 12px;border-radius:var(--r-pill);cursor:pointer;color:var(--ink)}
+@media(hover:hover){.croptools .icon-btn:hover{background:var(--bg)}}
+.cropzoom{flex:1;accent-color:var(--green-3)}
+#cropdlg .actions{justify-content:stretch;margin-top:4px}
+#cropdlg .actions .btn-ghost,#cropdlg .actions .cropok{flex:1;text-align:center}

@@ -16,10 +16,10 @@ function page_head(string $title, string $head = '', string $bodyClass = ''): vo
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/assets/icons/icon-192.png">
-<link rel="stylesheet" href="/assets/style.css?v=46">
+<link rel="stylesheet" href="/assets/style.css?v=47">
 <?= $head ?>
 <script defer src="/assets/alpine.min.js?v=1"></script>
-<script defer src="/assets/app.js?v=13"></script>
+<script defer src="/assets/app.js?v=14"></script>
 </head>
 <body<?= $bodyClass !== '' ? ' class="' . e($bodyClass) . '"' : '' ?> data-unread="<?= $unread ?>" data-unread-msg="<?= $unreadMsg ?>" data-friend-reqs="<?= $friendReqs ?>" data-signed-in="<?= user() ? '1' : '0' ?>">
 <?php }

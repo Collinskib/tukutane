@@ -3,6 +3,8 @@ import { Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 're
 import { showAlert } from '../lib/sheet';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
+import ImageEditor from '../components/ImageEditor';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/store';
 import { Avatar, Btn, Card, Err, Field, Input, Screen, Select } from '../components/ui';
@@ -16,6 +18,7 @@ export default function Profile() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<{ uri: string; b64?: string } | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const [f, setF] = useState(() => ({
     name: user?.name ?? '', bio: user?.bio ?? '', county: user?.county ?? '',
     area: user?.area ?? '', estate: user?.estate ?? '',
@@ -28,8 +31,21 @@ export default function Profile() {
   if (!user) return <Screen bottom />;
 
   const pick = async () => {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85, base64: true });
-    if (!r.canceled && r.assets[0]) setPhoto({ uri: r.assets[0].uri, b64: r.assets[0].base64 ?? undefined });
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+    const a = !r.canceled && r.assets[0];
+    if (a) setEditing(a.uri);
+  };
+
+  const onEdited = async (uri: string) => {
+    try {
+      const r = await ImageManipulator.manipulateAsync(uri, [{ resize: { width: 640 } }],
+        { compress: 0.85, format: ImageManipulator.SaveFormat.JPEG, base64: true });
+      setPhoto({ uri: r.uri, b64: r.base64 ?? undefined });
+    } catch {
+      const r = await ImageManipulator.manipulateAsync(uri, [], { base64: true });
+      setPhoto({ uri, b64: r.base64 ?? undefined });
+    }
+    setEditing(null);
   };
 
   const save = async () => {
@@ -183,6 +199,7 @@ export default function Profile() {
           </>
         )}
       </ScrollView>
+      <ImageEditor uri={editing ?? ''} visible={!!editing} onCancel={() => setEditing(null)} onDone={onEdited} />
     </Screen>
   );
 }
