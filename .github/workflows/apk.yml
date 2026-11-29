@@ -1,0 +1,74 @@
+name: Test APK
+
+# Builds a sideloadable Android APK via EAS and publishes it as a GitHub
+# Release asset — the public tester link stays stable at:
+#   https://github.com/Collinskib/tukutane/releases/latest/download/nipange.apk
+#
+# Trigger manually (Actions → Test APK → Run workflow) or push an `apk-v*` tag.
+# Required secrets: EXPO_TOKEN (already used by release.yml).
+
+on:
+  push:
+    tags: ['apk-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    name: Android APK (EAS) → GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check for EXPO_TOKEN
+        run: |
+          if [ -z "${{ secrets.EXPO_TOKEN }}" ]; then
+            echo "::error::Set the EXPO_TOKEN repo secret (https://expo.dev/settings/access-tokens)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        working-directory: mobile
+        run: npm ci
+
+      - name: Verify (typecheck, lint)
+        working-directory: mobile
+        run: |
+          npx tsc --noEmit
+          npx expo lint
+
+      - name: Build Android APK
+        working-directory: mobile
+        run: npx eas-cli build -p android --profile apk --non-interactive --wait --json > ../eas-apk.json
+
+      - name: Download APK
+        run: |
+          URL=$(jq -r '(.[0] // .).artifacts.buildUrl // empty' eas-apk.json)
+          if [ -z "$URL" ]; then
+            echo "::error::No APK URL in eas build output."; cat eas-apk.json; exit 1
+          fi
+          curl -fSL "$URL" -o nipange.apk
+          ls -lh nipange.apk
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="apk-r${{ github.run_number }}"
+          gh release create "$TAG" nipange.apk \
+            --title "Nipange test APK r${{ github.run_number }}" \
+            --notes "Sideloadable Android build for testers. Install: download → open → allow unknown sources. Latest APK is always at releases/latest/download/nipange.apk" \
+            --latest
