@@ -40,9 +40,9 @@ function drain_push_notifications(): array {
                 'channelId' => 'default',
                 'data'      => ['link' => $n['link'] ?: '', 'type' => $n['type']],
             ];
-            // Message pushes carry the reply category so Android shows an
-            // inline-reply field; the client reads conv id from data.link.
-            if ($n['type'] === 'message') $msg['categoryId'] = 'msg-reply';
+            // Chat pushes carry the reply category so Android shows an
+            // inline-reply field; the client reads conv/event id from data.link.
+            if ($n['type'] === 'message' || $n['type'] === 'event_chat') $msg['categoryId'] = 'msg-reply';
             $messages[] = $msg;
         }
         // Always mark pushed — in-app delivery already happened; a user with

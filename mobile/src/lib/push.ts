@@ -113,16 +113,32 @@ function convFromLink(link: unknown): number | null {
   return m ? Number(m[1]) : null;
 }
 
+function eventFromLink(link: unknown): number | null {
+  const m = typeof link === 'string' ? link.match(/event\.php\?.*id=(\d+)/) : null;
+  return m ? Number(m[1]) : null;
+}
+
+// Inline reply from the shade: DMs go to the conversation, event-chat pushes
+// (link event.php?id=N) go to the group thread. Membership is server-checked.
+function sendInlineReply(link: unknown, text: unknown): void {
+  const body = (typeof text === 'string' ? text : '').trim();
+  if (!body) return;
+  const conv = convFromLink(link);
+  if (conv) { api('messages', {}, { conv, body }).catch(() => {}); return; }
+  const gid = eventFromLink(link);
+  if (gid) api('event-chat', {}, { id: gid, body }).catch(() => {});
+}
+
 // Mount the response listener once; returns an unsubscribe for cleanup.
 export function listenForPushTaps(): () => void {
   if (!Notifications) return () => {};
   const sub = Notifications.addNotificationResponseReceivedListener((res) => {
     const link = res.notification.request.content.data?.link;
-    // Inline reply action — send straight to the conversation, stay in shade.
+    // Inline reply action — send straight to the thread, stay in shade,
+    // then clear the notification like WhatsApp does.
     if (res.actionIdentifier === 'reply') {
-      const conv = convFromLink(link);
-      const text = (res.userText ?? '').trim();
-      if (conv && text) api('messages', {}, { conv, body: text }).catch(() => {});
+      sendInlineReply(link, res.userText);
+      Notifications?.dismissNotificationAsync(res.notification.request.identifier).catch(() => {});
       return;
     }
     if (typeof link !== 'string' || !link) return;
@@ -132,12 +148,7 @@ export function listenForPushTaps(): () => void {
   // Cold start: app opened by tapping a notification.
   Notifications.getLastNotificationResponseAsync().then((res) => {
     const link = res?.notification.request.content.data?.link;
-    if (res?.actionIdentifier === 'reply') {
-      const conv = convFromLink(link);
-      const text = (res.userText ?? '').trim();
-      if (conv && text) api('messages', {}, { conv, body: text }).catch(() => {});
-      return;
-    }
+    if (res?.actionIdentifier === 'reply') { sendInlineReply(link, res?.userText); return; }
     if (typeof link !== 'string' || !link) return;
     const route = routeForLink(link);
     if (route) router.push(route as any);
