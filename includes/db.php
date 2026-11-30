@@ -441,9 +441,13 @@ function people(array $f, int $viewerId): array {
             WHERE u.status = "active" AND u.discoverable = 1 AND u.id != :self
               AND NOT EXISTS(SELECT 1 FROM blocks b
                     WHERE (b.blocker_id = :vb1 AND b.blocked_id = u.id)
-                       OR (b.blocker_id = u.id AND b.blocked_id = :vb2))';
+                       OR (b.blocker_id = u.id AND b.blocked_id = :vb2))
+              AND NOT EXISTS(SELECT 1 FROM friendships fx
+                    WHERE fx.status = "accepted"
+                      AND ((fx.requester_id = u.id AND fx.addressee_id = :xf1)
+                        OR (fx.addressee_id = u.id AND fx.requester_id = :xf2)))';
     $p = [':self' => $viewerId];
-    foreach (['vf1','vf2','vf3','vf4','vf5','vf6','vb1','vb2'] as $k) $p[":$k"] = $viewerId;
+    foreach (['vf1','vf2','vf3','vf4','vf5','vf6','vb1','vb2','xf1','xf2'] as $k) $p[":$k"] = $viewerId;
 
     if (!empty($f['county'])) {
         $sql .= ' AND u.county = :county';
