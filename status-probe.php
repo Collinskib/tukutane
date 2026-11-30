@@ -23,3 +23,12 @@ echo "\npeople() results (is_friend should exclude):\n";
 $rows = people(['my_interests' => [], 'q' => '', 'county' => '', 'area' => '', 'interest' => ''], $uid);
 foreach ($rows as $r)
     echo "  {$r['id']} {$r['name']} | is_friend={$r['is_friend']} rel={$r['rel_status']}\n";
+
+// ?find=name — look up users by name fragment
+if (!empty($_GET['find'])) {
+    echo "\nuser lookup '" . $_GET['find'] . "':\n";
+    $st = db()->prepare('SELECT id, name, email FROM users WHERE name LIKE :n ORDER BY id LIMIT 10');
+    $st->execute([':n' => '%' . $_GET['find'] . '%']);
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r)
+        echo "  {$r['id']} | {$r['name']} | {$r['email']}\n";
+}
