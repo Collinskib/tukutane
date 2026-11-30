@@ -1,12 +1,12 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View, RefreshControl } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { openChat } from '../../lib/chat';
-import { api } from '../../lib/api';
-import { useAuth } from '../../lib/store';
-import { Avatar, Btn, Card, Chip, Empty, Err, Input, Loading, Screen, Select } from '../../components/ui';
-import TopBar from '../../components/TopBar';
-import { C, serif } from '../../lib/theme';
+import { openChat } from '../lib/chat';
+import { api } from '../lib/api';
+import { useAuth } from '../lib/store';
+import { Avatar, Btn, Card, Chip, Empty, Err, Input, Loading, Screen, Select } from '../components/ui';
+import PersonCard from '../components/PersonCard';
+import { C } from '../lib/theme';
 
 type P = {
   id: number; name: string; photo: string; place: string; bio: string; funFact: string;
@@ -102,18 +102,22 @@ export default function People() {
     return (
       <Screen pad={false}>
         <View style={{ padding: 16 }}>
-          <TopBar />
+          <Pressable onPress={() => router.back()}><Text style={s.back}>‹ Back</Text></Pressable>
           {tabs}
         </View>
         <FlatList
           data={tab === 'friends' ? fd.friends : []}
           keyExtractor={(p) => String(p.id)}
+          numColumns={2}
+          columnWrapperStyle={{ gap: 10 }}
           contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={C.green} />}
-          renderItem={({ item: p }) => (
-            <Row p={p}>
-              <Btn label="Message" small ghost onPress={() => message(p.id)} />
-            </Row>
+          renderItem={({ item: p, index }) => (
+            <PersonCard
+              index={index} style={{ flex: 1 }}
+              photo={p.photo} name={p.name} badge={p.place || undefined}
+              action="Message" onAction={() => message(p.id)}
+              onPress={() => router.push(`/user/${p.id}`)} />
           )}
           ListHeaderComponent={
             tab === 'requests' ? (() => (
@@ -160,14 +164,16 @@ export default function People() {
 
   return (
     <Screen>
-      <TopBar />
       <FlatList
         data={items}
         keyExtractor={(p) => String(p.id)}
-        contentContainerStyle={{ paddingBottom: 120 }}
+        numColumns={2}
+        columnWrapperStyle={{ gap: 10 }}
+        contentContainerStyle={{ paddingBottom: 40 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={C.green} />}
         ListHeaderComponent={
           <View>
+            <Pressable onPress={() => router.back()}><Text style={s.back}>‹ Back</Text></Pressable>
             {tabs}
             <Input placeholder="Search people…" value={f.q} onChangeText={onSearch} />
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, marginBottom: 8 }}>
@@ -192,36 +198,17 @@ export default function People() {
             {loading && <Loading />}
           </View>
         }
-        renderItem={({ item: p }) => {
-          const quote = (p.funFact || p.bio || '').trim();
-          return (
-            <View style={s.card}>
-              <Pressable onPress={() => router.push(`/user/${p.id}`)}>
-                <View style={s.ring}><Avatar photo={p.photo} name={p.name} size={64} /></View>
-              </Pressable>
-              <View style={s.mid}>
-                <Pressable onPress={() => router.push(`/user/${p.id}`)}>
-                  <Text style={s.name} numberOfLines={1}>{p.name}</Text>
-                </Pressable>
-                <Text style={s.meta} numberOfLines={1}>
-                  📍 {[p.place || 'Kenya', ...[p.age, p.gender].filter(Boolean)].join(' · ')}
-                </Text>
-                <Pressable style={[s.btn, p.isFriend && s.btnDone]} disabled={p.isFriend} onPress={() => act(p)}>
-                  <Text style={[s.btnT, p.isFriend && s.btnDoneT]}>{label(p)}</Text>
-                </Pressable>
-                {p.shared?.length ? (
-                  <Text style={s.shared} numberOfLines={1}>✓ {p.shared.slice(0, 2).join(' · ')}</Text>
-                ) : null}
-              </View>
-              {quote ? (
-                <View style={s.quote}>
-                  <Text style={s.qm}>❝</Text>
-                  <Text style={s.qt} numberOfLines={4}>{quote}</Text>
-                </View>
-              ) : null}
-            </View>
-          );
-        }}
+        renderItem={({ item: p, index }) => (
+          <PersonCard
+            index={index} style={{ flex: 1 }}
+            photo={p.photo} name={p.name}
+            badge={p.place || undefined}
+            sub={p.shared?.length ? `✓ ${p.shared[0]}` : [p.age, p.gender].filter(Boolean).join(' · ')}
+            action={label(p)}
+            actionDisabled={p.isFriend || (p.rel === 'pending' && p.relRequester === user?.id)}
+            onAction={() => act(p)}
+            onPress={() => router.push(`/user/${p.id}`)} />
+        )}
         ListEmptyComponent={() => (loading ? null : <Empty msg="No one matches — try widening your filters." />)}
       />
     </Screen>
@@ -229,6 +216,7 @@ export default function People() {
 }
 
 const s = StyleSheet.create({
+  back: { color: C.green, fontWeight: '600', marginBottom: 10 },
   tabs: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   tab: {
     flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 99,
@@ -239,23 +227,4 @@ const s = StyleSheet.create({
   tabOnT: { color: '#fff' },
   sh: { fontWeight: '700', color: C.ink, marginTop: 4, marginBottom: 8 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7, gap: 8 },
-  card: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: C.card,
-    borderWidth: 1, borderColor: '#e4e6db', borderRadius: 16, padding: 14, marginBottom: 10, gap: 14,
-  },
-  ring: { borderWidth: 2, borderColor: C.green, borderRadius: 99, padding: 2 },
-  mid: { flex: 1, minWidth: 0, gap: 4 },
-  name: { fontFamily: serif, fontWeight: '700', color: C.ink, fontSize: 19 },
-  meta: { color: C.soft, fontSize: 12 },
-  shared: { color: C.green, fontSize: 11, fontWeight: '600' },
-  btn: {
-    alignSelf: 'flex-start', borderWidth: 1, borderColor: '#d8ddd3', borderRadius: 99,
-    paddingHorizontal: 16, paddingVertical: 7, marginTop: 2,
-  },
-  btnDone: { borderColor: C.green, backgroundColor: '#dce9d3' },
-  btnT: { fontSize: 13, fontWeight: '600', color: C.ink },
-  btnDoneT: { color: C.green },
-  quote: { width: '32%', flexDirection: 'row', gap: 4, alignItems: 'flex-start' },
-  qm: { color: C.accent, fontFamily: serif, fontSize: 22, lineHeight: 20 },
-  qt: { flex: 1, fontFamily: serif, fontStyle: 'italic', fontSize: 12.5, lineHeight: 17, color: C.soft },
 });

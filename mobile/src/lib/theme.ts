@@ -5,7 +5,7 @@ export const C = {
   green: '#214e3c',     // primary buttons / accents
   deep: '#163e31',      // hero background
   cream: '#faf8f2',     // light warm surfaces
-  bg: '#edd9d0',        // app background (dusty rose)
+  bg: '#ffffff',        // app background
   card: '#ffffff',
   accent: '#d45c36',    // brand dot / highlights
   sand: '#f4ab77',      // hero kicker

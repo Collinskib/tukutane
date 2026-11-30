@@ -4,6 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/store';
 import { Chip, Empty, Input, Loading, Screen, Select } from '../components/ui';
+import PersonCard from '../components/PersonCard';
 import { C } from '../lib/theme';
 
 export default function Groups() {
@@ -29,6 +30,8 @@ export default function Groups() {
       <FlatList
         data={items}
         keyExtractor={(g) => String(g.id)}
+        numColumns={2}
+        columnWrapperStyle={{ gap: 10 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={C.green} />}
         ListHeaderComponent={
           <View>
@@ -57,17 +60,16 @@ export default function Groups() {
             {loading && <Loading />}
           </View>
         }
-        renderItem={({ item: g }) => (
-          <Pressable style={s.card} onPress={() => router.push(`/group/${g.id}`)}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text style={s.gname}>{g.name}</Text>
-              {g.myStatus === 'active' && <Text style={{ color: C.green, fontWeight: '700' }}>✓</Text>}
-              {g.myStatus === 'pending' && <Text style={{ color: C.soft, fontSize: 12 }}>pending</Text>}
-            </View>
-            <Text style={s.gmeta}>{g.category} · {g.place} · {g.members} member{g.members === 1 ? '' : 's'}</Text>
-            {!!g.desc && <Text style={s.gdesc} numberOfLines={2}>{g.desc}</Text>}
-            <Text style={s.gpolicy}>{g.joinPolicy === 'approval' ? 'Join by approval' : 'Open to join'}</Text>
-          </Pressable>
+        renderItem={({ item: g, index }) => (
+          <PersonCard
+            index={index} style={{ flex: 1 }}
+            name={g.name}
+            badge={`${g.members} member${g.members === 1 ? '' : 's'}`}
+            sub={[g.category, g.place].filter(Boolean).join(' · ')}
+            action={g.myStatus === 'active' ? 'Joined ✓' : g.myStatus === 'pending' ? 'Pending' : g.joinPolicy === 'approval' ? 'Request to join' : 'Join group'}
+            actionDisabled={g.myStatus === 'active' || g.myStatus === 'pending'}
+            onAction={() => router.push(`/group/${g.id}`)}
+            onPress={() => router.push(`/group/${g.id}`)} />
         )}
         ListEmptyComponent={() => (loading ? null : <Empty msg="No groups here yet — start one!" />)}
       />
@@ -79,12 +81,4 @@ const s = StyleSheet.create({
   back: { color: C.green, fontWeight: '600', marginBottom: 8 },
   h: { fontSize: 24, fontWeight: '700', color: C.ink },
   new: { color: C.green, fontWeight: '700' },
-  card: {
-    backgroundColor: C.card, borderWidth: 1, borderColor: '#e4e6db',
-    borderRadius: 16, padding: 14, marginBottom: 10,
-  },
-  gname: { fontWeight: '700', color: C.ink, fontSize: 17, flex: 1 },
-  gmeta: { color: C.soft, fontSize: 13, marginTop: 3 },
-  gdesc: { color: C.ink, fontSize: 14, marginTop: 6 },
-  gpolicy: { color: C.green, fontSize: 12, marginTop: 8, fontWeight: '600' },
 });
