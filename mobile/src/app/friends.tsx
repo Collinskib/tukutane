@@ -127,22 +127,24 @@ export default function Friends() {
               value={q}
               onChangeText={setQ} />
           </View>
-          <View style={s.nav}>
-            {NAV.map(([label, path, icon]) => {
-              const on = path === '/friends';
-              return (
-                <Pressable
-                  key={label}
-                  style={({ pressed }) => [
-                    s.navBtn, on && s.navBtnOn,
-                    pressed && { transform: [{ scale: 0.95 }] },
-                  ]}
-                  onPress={() => { if (!on) router.push(path); }}>
-                  <Ionicons name={icon} size={14} color={on ? '#f4ab77' : C.green} />
-                  <Text style={[s.navT, on && s.navTOn]}>{label}</Text>
-                </Pressable>
-              );
-            })}
+          <View style={s.navWrap}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 2 }}>
+              {NAV.map(([label, path, icon]) => {
+                const on = path === '/friends';
+                return (
+                  <Pressable
+                    key={label}
+                    style={({ pressed }) => [
+                      s.navBtn, on && s.navBtnOn,
+                      pressed && { opacity: 0.7 },
+                    ]}
+                    onPress={() => { if (!on) router.push(path); }}>
+                    <Ionicons name={icon} size={13} color={on ? C.ink : C.soft} />
+                    <Text style={[s.navT, on && s.navTOn]}>{label}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
           </View>
         </Pop>
 
@@ -247,17 +249,20 @@ const s = StyleSheet.create({
     borderRadius: 99, paddingHorizontal: 15, paddingVertical: 12, marginBottom: 12,
   },
   searchIn: { flex: 1, color: C.ink, fontSize: 15, padding: 0 },
-  nav: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
-  navBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: 15, paddingVertical: 10, borderRadius: 99,
-    borderWidth: 1, borderColor: '#ece0d7', backgroundColor: '#fff',
-    shadowColor: '#3f2c1e', shadowOpacity: 0.06, shadowRadius: 6, shadowOffset: { width: 0, height: 2 },
-    elevation: 1,
+  navWrap: {
+    backgroundColor: '#f0e8e0', borderRadius: 99, padding: 4, marginBottom: 18,
   },
-  navBtnOn: { backgroundColor: C.ink, borderColor: C.ink },
-  navT: { fontWeight: '700', fontSize: 12.5, color: C.ink },
-  navTOn: { color: '#f5ead9' },
+  navBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 5,
+    paddingHorizontal: 13, paddingVertical: 8, borderRadius: 99,
+  },
+  navBtnOn: {
+    backgroundColor: '#fff',
+    shadowColor: '#3f2c1e', shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 1 },
+    elevation: 2,
+  },
+  navT: { fontWeight: '600', fontSize: 12.5, color: C.soft },
+  navTOn: { color: C.ink, fontWeight: '700' },
   sh: { fontFamily: serif, fontSize: 18, color: C.ink, marginTop: 6, marginBottom: 10 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: 4 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7, gap: 8 },
