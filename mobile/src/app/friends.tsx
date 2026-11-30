@@ -1,12 +1,13 @@
-import React, { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { showAlert } from '../lib/sheet';
 import { openChat } from '../lib/chat';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '../lib/api';
-import { Avatar, Btn, Card, Empty, Input, Loading, Screen } from '../components/ui';
+import { Avatar, Btn, Card, Empty, Loading, Screen } from '../components/ui';
 import PersonCard from '../components/PersonCard';
-import { C } from '../lib/theme';
+import { C, serif } from '../lib/theme';
 
 type F = { id: number; name: string; photo: string; place: string; reqId: number };
 type Sug = {
@@ -14,12 +15,34 @@ type Sug = {
   isFriend: boolean; rel: string | null; relRequester: number;
 };
 
-const NAV: [string, string][] = [
-  ['Friends', '/friends'],
-  ['Groups', '/groups'],
-  ['Invites', '/invites'],
-  ['People you may know', '/people'],
+const NAV: [string, string, keyof typeof Ionicons.glyphMap][] = [
+  ['Friends', '/friends', 'people'],
+  ['Groups', '/groups', 'grid'],
+  ['Invites', '/invites', 'mail'],
+  ['People you may know', '/people', 'sparkles'],
 ];
+
+// Staggered fade+rise+scale entrance, per the reference's playful feel.
+function Pop({ delay = 0, children, style }: { delay?: number; children?: React.ReactNode; style?: any }) {
+  const [v] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.spring(v, {
+      toValue: 1, delay,
+      speed: 11, bounciness: 9, useNativeDriver: true,
+    }).start();
+  }, [v, delay]);
+  return (
+    <Animated.View style={[style, {
+      opacity: v.interpolate({ inputRange: [0, 0.4], outputRange: [0, 1] }),
+      transform: [
+        { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [26, 0] }) },
+        { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) },
+      ],
+    }]}>
+      {children}
+    </Animated.View>
+  );
+}
 
 export default function Friends() {
   const [d, setD] = useState<any>(null);
@@ -83,25 +106,48 @@ export default function Friends() {
 
   return (
     <Screen pad={false} bottom>
-      <ScrollView contentContainerStyle={{ padding: 16 }}>
-        <Pressable onPress={() => router.back()}><Text style={s.back}>‹ Back</Text></Pressable>
-        <Text style={s.h}>Friends</Text>
-
-        <Input placeholder="Search friends…" value={q} onChangeText={setQ} />
-
-        <View style={s.nav}>
-          {NAV.map(([label, path]) => (
-            <Pressable
-              key={label}
-              style={[s.navBtn, path === '/friends' && s.navBtnOn]}
-              onPress={() => { if (path !== '/friends') router.push(path); }}>
-              <Text style={[s.navT, path === '/friends' && s.navTOn]}>{label}</Text>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
+        <Pop>
+          <View style={s.topRow}>
+            <Pressable style={s.circleBtn} onPress={() => router.back()}>
+              <Ionicons name="chevron-back" size={20} color={C.ink} />
             </Pressable>
-          ))}
-        </View>
+          </View>
+          <Text style={s.h}>Friends</Text>
+          <Text style={s.hSub}>{d.friends.length} {d.friends.length === 1 ? 'person' : 'people'} in your circle</Text>
+        </Pop>
+
+        <Pop delay={60}>
+          <View style={s.search}>
+            <Ionicons name="search" size={16} color={C.soft} />
+            <TextInput
+              style={s.searchIn}
+              placeholder="Search friends…"
+              placeholderTextColor={C.soft}
+              value={q}
+              onChangeText={setQ} />
+          </View>
+          <View style={s.nav}>
+            {NAV.map(([label, path, icon]) => {
+              const on = path === '/friends';
+              return (
+                <Pressable
+                  key={label}
+                  style={({ pressed }) => [
+                    s.navBtn, on && s.navBtnOn,
+                    pressed && { transform: [{ scale: 0.95 }] },
+                  ]}
+                  onPress={() => { if (!on) router.push(path); }}>
+                  <Ionicons name={icon} size={14} color={on ? '#f4ab77' : C.green} />
+                  <Text style={[s.navT, on && s.navTOn]}>{label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </Pop>
 
         {pending.length > 0 && (
-          <>
+          <Pop delay={140}>
             <Text style={s.sh}>Requests ({pending.length})</Text>
             <Card>
               {pending.map((p: F) => (
@@ -113,18 +159,20 @@ export default function Friends() {
                 </Row>
               ))}
             </Card>
-          </>
+          </Pop>
         )}
 
         {friends.length > 0 ? (
           <View style={s.grid}>
             {friends.map((p: F, i: number) => (
-              <PersonCard
-                key={p.id} index={i} style={{ width: '48%' }}
-                photo={p.photo} name={p.name} badge={p.place || undefined}
-                action="Message" actionIcon="chatbubble"
-                onAction={() => openChat(p.id)}
-                onPress={() => router.push(`/user/${p.id}`)} />
+              <Pop key={p.id} delay={160 + i * 80} style={{ width: '48%' }}>
+                <PersonCard
+                  index={i} style={{ width: '100%' }}
+                  photo={p.photo} name={p.name} badge={p.place || undefined}
+                  action="Message" actionIcon="chatbubble"
+                  onAction={() => openChat(p.id)}
+                  onPress={() => router.push(`/user/${p.id}`)} />
+              </Pop>
             ))}
           </View>
         ) : ql ? (
@@ -136,14 +184,16 @@ export default function Friends() {
             {sugsLoading ? <Loading /> : (
               <View style={s.grid}>
                 {sugs.map((p: Sug, i: number) => (
-                  <PersonCard
-                    key={p.id} index={i} style={{ width: '48%' }}
-                    photo={p.photo} name={p.name} badge={p.place || undefined}
-                    action={sugLabel(p)}
-                    actionIcon={p.isFriend ? 'checkmark-done' : p.rel === 'pending' ? 'time' : 'person-add'}
-                    actionDisabled={p.isFriend || p.rel === 'pending'}
-                    onAction={() => connect(p)}
-                    onPress={() => router.push(`/user/${p.id}`)} />
+                  <Pop key={p.id} delay={160 + i * 80} style={{ width: '48%' }}>
+                    <PersonCard
+                      index={i} style={{ width: '100%' }}
+                      photo={p.photo} name={p.name} badge={p.place || undefined}
+                      action={sugLabel(p)}
+                      actionIcon={p.isFriend ? 'checkmark-done' : p.rel === 'pending' ? 'time' : 'person-add'}
+                      actionDisabled={p.isFriend || p.rel === 'pending'}
+                      onAction={() => connect(p)}
+                      onPress={() => router.push(`/user/${p.id}`)} />
+                  </Pop>
                 ))}
                 {sugs.length === 0 && <Text style={{ color: C.soft }}>No suggestions right now.</Text>}
               </View>
@@ -153,7 +203,7 @@ export default function Friends() {
         )}
 
         {outgoing.length > 0 && (
-          <>
+          <Pop delay={200}>
             <Text style={s.sh}>Sent requests</Text>
             <Card>
               {outgoing.map((p: F) => (
@@ -162,11 +212,11 @@ export default function Friends() {
                 </Row>
               ))}
             </Card>
-          </>
+          </Pop>
         )}
 
         {blocked.length > 0 && (
-          <>
+          <Pop delay={240}>
             <Text style={s.sh}>Blocked</Text>
             <Card>
               {blocked.map((p: F) => (
@@ -175,7 +225,7 @@ export default function Friends() {
                 </Row>
               ))}
             </Card>
-          </>
+          </Pop>
         )}
       </ScrollView>
     </Screen>
@@ -183,17 +233,32 @@ export default function Friends() {
 }
 
 const s = StyleSheet.create({
-  back: { color: C.green, fontWeight: '600', marginBottom: 10 },
-  h: { fontSize: 24, fontWeight: '700', color: C.ink, marginBottom: 12 },
-  nav: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10, marginBottom: 14 },
-  navBtn: {
-    paddingHorizontal: 14, paddingVertical: 8, borderRadius: 99,
-    borderWidth: 1, borderColor: '#d8ddd3', backgroundColor: C.card,
+  topRow: { flexDirection: 'row', marginBottom: 10 },
+  circleBtn: {
+    width: 40, height: 40, borderRadius: 20, backgroundColor: '#fff',
+    borderWidth: 1, borderColor: '#ece0d7',
+    alignItems: 'center', justifyContent: 'center',
   },
-  navBtnOn: { backgroundColor: C.green, borderColor: C.green },
-  navT: { fontWeight: '700', fontSize: 13, color: C.ink },
-  navTOn: { color: '#fff' },
-  sh: { fontWeight: '700', color: C.ink, marginTop: 8, marginBottom: 8 },
+  h: { fontFamily: serif, fontSize: 34, color: C.ink },
+  hSub: { color: C.soft, fontSize: 13, marginTop: 2, marginBottom: 14 },
+  search: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: '#fff', borderWidth: 1, borderColor: '#ece0d7',
+    borderRadius: 99, paddingHorizontal: 15, paddingVertical: 12, marginBottom: 12,
+  },
+  searchIn: { flex: 1, color: C.ink, fontSize: 15, padding: 0 },
+  nav: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
+  navBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    paddingHorizontal: 15, paddingVertical: 10, borderRadius: 99,
+    borderWidth: 1, borderColor: '#ece0d7', backgroundColor: '#fff',
+    shadowColor: '#3f2c1e', shadowOpacity: 0.06, shadowRadius: 6, shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
+  },
+  navBtnOn: { backgroundColor: C.ink, borderColor: C.ink },
+  navT: { fontWeight: '700', fontSize: 12.5, color: C.ink },
+  navTOn: { color: '#f5ead9' },
+  sh: { fontFamily: serif, fontSize: 18, color: C.ink, marginTop: 6, marginBottom: 10 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: 4 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7, gap: 8 },
   more: { color: C.green, fontWeight: '600', marginTop: 10 },
