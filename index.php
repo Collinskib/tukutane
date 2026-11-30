@@ -60,6 +60,7 @@ site_header('discover');
     <a href="/people.php">🧑‍🤝‍🧑 People</a>
     <a class="on" href="/create.php">📅 Create Event</a>
     <a href="/venues.php">🏪 Business</a>
+    <a href="/groups.php">👥 Groups</a>
   </nav>
   <section class="hero">
     <div>
@@ -82,7 +83,8 @@ site_header('discover');
     <?php endforeach; ?>
   </nav>
   <?php endif; ?>
-  <form method="get" action="index.php" id="filter-form">
+  <?php $activeFCount = ($county?1:0)+($area?1:0)+($interest!=='All interests'?1:0)+($when?1:0)+($cost?1:0)+($sort==='popular'?1:0); ?>
+  <form method="get" action="index.php" id="filter-form" x-data="{open: <?= $activeFCount ? 'true' : 'false' ?>}">
     <?php if ($view === 'mine'): ?><input type="hidden" name="view" value="mine"><?php endif; ?>
     <?php if ($view === 'discover' && $scope !== 'foryou'): ?><input type="hidden" name="scope" value="<?= e($scope) ?>"><?php endif; ?>
     <?php if ($interest !== 'All interests'): ?><input type="hidden" name="interest" value="<?= e($interest) ?>"><?php endif; ?>
@@ -97,26 +99,38 @@ site_header('discover');
              placeholder="Search events" value="<?= e($query) ?>" autocomplete="off">
       <div id="suggest" class="suggest" hidden></div>
       </span>
-      <?php location_picker($county, $area, '', 'filter'); ?>
+      <button type="button" class="filtertoggle" :class="{on:open}" @click="open=!open"
+              :aria-expanded="open.toString()" aria-controls="filterpanel">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2.4" fill="currentColor" stroke="none"/>
+          <line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2.4" fill="currentColor" stroke="none"/>
+          <line x1="4" y1="17" x2="20" y2="17"/><circle cx="6" cy="17" r="2.4" fill="currentColor" stroke="none"/>
+        </svg>
+        <span x-text="open ? 'Hide' : 'Filters'">Filters</span>
+        <?php if ($activeFCount): ?><span class="fdot" x-show="!open"><?= $activeFCount ?></span><?php endif; ?>
+      </button>
     </div>
-    <div class="filters" id="filters" aria-label="Interests">
-      <?php foreach (['All interests', ...array_keys(categories())] as $cat): ?>
-      <button type="submit" name="interest" value="<?= e($cat) ?>"
-              class="<?= $cat === $interest ? 'active' : '' ?>"
-              aria-pressed="<?= $cat === $interest ? 'true' : 'false' ?>"><?= e($cat) ?></button>
-      <?php endforeach; ?>
-    </div>
-    <div class="chips" role="group" aria-label="Quick filters">
-      <?php foreach (['' => 'Upcoming', 'today' => 'Today', 'tomorrow' => 'Tomorrow', 'weekend' => 'This weekend'] as $w => $label): ?>
-      <button type="submit" name="when" value="<?= $w ?>" class="chip <?= $when === $w ? 'on' : '' ?>"><?= $label ?></button>
-      <?php endforeach; ?>
-      <span style="width:6px"></span>
-      <button type="submit" name="cost" value=""    class="chip <?= $cost === '' ? 'on' : '' ?>">Any price</button>
-      <button type="submit" name="cost" value="free" class="chip <?= $cost === 'free' ? 'on' : '' ?>">Free</button>
-      <button type="submit" name="cost" value="paid" class="chip <?= $cost === 'paid' ? 'on' : '' ?>">Paid</button>
-      <span style="width:6px"></span>
-      <button type="submit" name="sort" value="<?= $sort === 'popular' ? 'soon' : 'popular' ?>"
-              class="chip <?= $sort === 'popular' ? 'on' : '' ?>">🔥 Popular</button>
+    <div class="filterpanel" id="filterpanel" x-show="open" x-transition.opacity.scale.95.origin.top <?= $activeFCount ? '' : 'x-cloak' ?>>
+      <div class="fp-row"><?php location_picker($county, $area, '', 'filter'); ?></div>
+      <div class="filters" id="filters" aria-label="Interests">
+        <?php foreach (['All interests', ...array_keys(categories())] as $cat): ?>
+        <button type="submit" name="interest" value="<?= e($cat) ?>"
+                class="<?= $cat === $interest ? 'active' : '' ?>"
+                aria-pressed="<?= $cat === $interest ? 'true' : 'false' ?>"><?= e($cat) ?></button>
+        <?php endforeach; ?>
+      </div>
+      <div class="chips" role="group" aria-label="Quick filters">
+        <?php foreach (['' => 'Upcoming', 'today' => 'Today', 'tomorrow' => 'Tomorrow', 'weekend' => 'This weekend'] as $w => $label): ?>
+        <button type="submit" name="when" value="<?= $w ?>" class="chip <?= $when === $w ? 'on' : '' ?>"><?= $label ?></button>
+        <?php endforeach; ?>
+        <span style="width:6px"></span>
+        <button type="submit" name="cost" value=""    class="chip <?= $cost === '' ? 'on' : '' ?>">Any price</button>
+        <button type="submit" name="cost" value="free" class="chip <?= $cost === 'free' ? 'on' : '' ?>">Free</button>
+        <button type="submit" name="cost" value="paid" class="chip <?= $cost === 'paid' ? 'on' : '' ?>">Paid</button>
+        <span style="width:6px"></span>
+        <button type="submit" name="sort" value="<?= $sort === 'popular' ? 'soon' : 'popular' ?>"
+                class="chip <?= $sort === 'popular' ? 'on' : '' ?>">🔥 Popular</button>
+      </div>
     </div>
   </form>
 
