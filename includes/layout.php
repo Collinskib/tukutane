@@ -16,7 +16,7 @@ function page_head(string $title, string $head = '', string $bodyClass = ''): vo
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/assets/icons/icon-192.png">
-<link rel="stylesheet" href="/assets/style.css?v=50">
+<link rel="stylesheet" href="/assets/style.css?v=51">
 <?= $head ?>
 <script defer src="/assets/alpine.min.js?v=1"></script>
 <script defer src="/assets/app.js?v=14"></script>
@@ -32,7 +32,6 @@ function site_header(string $active = ''): void {
   <nav>
     <a class="brand" href="/index.php"><img class="brand-logo" src="/assets/icons/logo.png" alt="">Nipange<i>.</i></a>
     <?php if ($u): ?>
-    <a class="primary nav-create" href="/plans.php">My plans</a>
     <span class="nav-right" x-data="{open:false}">
       <a class="icon-btn" href="/messages.php" aria-label="Messages" id="chat">
         💬<span class="badge" id="msg-badge" hidden>0</span>

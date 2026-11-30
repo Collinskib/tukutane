@@ -61,6 +61,7 @@ site_header('discover');
     <a class="on" href="/create.php">📅 Create Event</a>
     <a href="/venues.php">🏪 Business</a>
     <a href="/groups.php">👥 Groups</a>
+    <a href="<?= user() ? '/plans.php' : '/auth.php' ?>"><?= user() ? '🗓️ My plans' : '👤 Join' ?></a>
   </nav>
   <section class="hero">
     <div>
