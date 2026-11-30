@@ -116,6 +116,7 @@ export default function Profile() {
               <MenuRow label="Business" onPress={() => router.push('/venues')} />
               <MenuRow label="Notifications" onPress={() => router.push('/notifications')} />
               <MenuRow label="Change password" onPress={() => setPw(true)} />
+              <MenuRow label="Send feedback" onPress={() => router.push('/feedback')} />
               <MenuRow label="Log out" warn onPress={() =>
                 showAlert('Log out?', '', [
                   { text: 'Stay', style: 'cancel' },

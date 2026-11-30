@@ -52,6 +52,7 @@ function site_header(string $active = ''): void {
         <a href="/groups.php">Groups</a>
         <a href="/venues.php">Business</a>
         <a href="/messages.php">Messages</a>
+        <a href="/feedback.php">Send feedback</a>
         <?php if (is_admin()): ?><a href="/admin/index.php">Admin</a><?php endif; ?>
         <a href="/logout.php">Log out</a>
       </span>

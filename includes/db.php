@@ -1559,3 +1559,10 @@ function venues_all(): array {
     return db()->query('SELECT id, name, area, county FROM venues ORDER BY name')->fetchAll(PDO::FETCH_ASSOC);
 }
 
+// ---------- feedback ----------
+
+function feedback_add(?int $uid, string $source, string $message, bool $forwarded): void {
+    db()->prepare('INSERT INTO feedback (user_id, source, message, forwarded) VALUES (:u, :s, :m, :f)')
+        ->execute([':u' => $uid, ':s' => $source, ':m' => $message, ':f' => $forwarded ? 1 : 0]);
+}
+

@@ -386,6 +386,38 @@ function smtp_send(string $to, string $subject, string $body): bool {
     return true;
 }
 
+// ---------- feedback ----------
+
+// Records feedback locally, then best-effort forwards it to the Apps Script
+// webhook (FEEDBACK_WEBHOOK in config) which appends it to the shared doc.
+// Never throws — feedback must not fail because the webhook is down.
+function feedback_submit(?int $uid, string $source, string $message): bool {
+    $message = trim($message);
+    if ($message === '' || mb_strlen($message) > 4000) return false;
+
+    $forwarded = false;
+    if (defined('FEEDBACK_WEBHOOK') && FEEDBACK_WEBHOOK !== '') {
+        $payload = json_encode([
+            'secret'  => defined('FEEDBACK_SECRET') ? FEEDBACK_SECRET : '',
+            'source'  => $source,
+            'user'    => $uid ? (find_user($uid)['name'] ?? '') : '',
+            'message' => $message,
+        ]);
+        $ctx = stream_context_create(['http' => [
+            'method'        => 'POST',
+            'header'        => "Content-Type: application/json\r\n",
+            'content'       => $payload,
+            'timeout'       => 6,
+            'ignore_errors' => true,
+        ]]);
+        $resp = @file_get_contents(FEEDBACK_WEBHOOK, false, $ctx);
+        $forwarded = $resp !== false;
+    }
+
+    feedback_add($uid, $source, $message, $forwarded);
+    return true;
+}
+
 // Cascading county → sub-county → estate picker. Emits the shared JS once per page.
 // 'filter' mode shows only county + sub-county with "All" options.
 function location_picker(string $county = '', string $area = '', string $estate = '', string $mode = 'required'): void {

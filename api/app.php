@@ -738,6 +738,13 @@ case 'report': {
     jout(['ok' => true]);
 }
 
+case 'feedback': {
+    $u = api_need();
+    if ($method !== 'POST') jerr('POST only', 405);
+    if (!feedback_submit((int) $u['id'], 'app', (string) pin('message'))) jerr('Say a few words first.');
+    jout(['ok' => true]);
+}
+
 case 'push/register': {
     $u = api_need();
     if ($method !== 'POST') jerr('POST only', 405);

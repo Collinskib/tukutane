@@ -20,3 +20,8 @@ const GOOGLE_CLIENT_ID     = 'your-client-id.apps.googleusercontent.com';
 const GOOGLE_CLIENT_SECRET = 'your-client-secret';
 // Mobile-app Google client IDs (Android + iOS) for the JSON API, comma-separated.
 const GOOGLE_APP_CLIENT_IDS = '';
+
+// Optional: forward feedback submissions to a Google Apps Script web app
+// that appends them to a shared doc. Deploy the script, paste its /exec URL.
+const FEEDBACK_WEBHOOK = '';
+const FEEDBACK_SECRET  = '';   // shared secret the script checks
