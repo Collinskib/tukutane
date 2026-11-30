@@ -33,6 +33,7 @@ function site_header(string $active = ''): void {
     <a class="brand" href="/index.php"><img class="brand-logo" src="/assets/icons/logo.png" alt="">Nipange<i>.</i></a>
     <?php if ($u): ?>
     <span class="nav-right" x-data="{open:false}">
+      <a class="icon-btn" href="/index.php" aria-label="Home" id="home" title="Home">🏠</a>
       <a class="icon-btn" href="/messages.php" aria-label="Messages" id="chat">
         💬<span class="badge" id="msg-badge" hidden>0</span>
       </a>
@@ -57,6 +58,7 @@ function site_header(string $active = ''): void {
     </span>
     <?php else: ?>
     <span class="nav-right">
+      <a class="icon-btn" href="/index.php" aria-label="Home" title="Home">🏠</a>
       <a class="btn" href="/auth.php">Log in</a>
       <a class="primary nav-join" href="/auth.php?mode=register">Join Nipange</a>
     </span>
