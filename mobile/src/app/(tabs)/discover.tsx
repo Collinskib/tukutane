@@ -53,6 +53,7 @@ export default function Discover() {
       <FlatList
         data={items}
         keyExtractor={(e) => String(e.id)}
+        contentContainerStyle={{ paddingBottom: 120 }}
         renderItem={({ item }) => <EventCard ev={item} />}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(1); }} tintColor={C.green} />}
         onEndReached={() => items.length >= 20 * page && load(page + 1, true)}

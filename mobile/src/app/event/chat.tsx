@@ -294,7 +294,7 @@ const s = StyleSheet.create({
   mineTxt: { color: '#fff' },
   theirTxt: { color: C.ink },
   time: { color: 'rgba(255,255,255,0.7)', fontSize: 10, marginTop: 3, alignSelf: 'flex-end' },
-  composer: { flexDirection: 'row', padding: 10, gap: 8, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.cream },
+  composer: { flexDirection: 'row', padding: 10, gap: 8, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.bg },
   input: {
     flex: 1, backgroundColor: C.card, borderWidth: 1, borderColor: '#d8ddd3',
     borderRadius: 99, paddingHorizontal: 16, paddingVertical: 10, color: C.ink,

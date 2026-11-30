@@ -136,7 +136,7 @@ export function Card({ children, style }: { children: React.ReactNode; style?: a
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: C.cream },
+  screen: { flex: 1, backgroundColor: C.bg },
   screenInner: { flex: 1 },
   pad: { flex: 1, padding: 16 },
   title: { fontFamily: serif, fontSize: 30, color: C.ink, marginBottom: 4 },

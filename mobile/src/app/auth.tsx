@@ -97,7 +97,7 @@ export default function Auth() {
   const googleCidConfigured = GOOGLE_OK;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.cream }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
         contentContainerStyle={[s.wrap, { paddingTop: insets.top + 30, paddingBottom: insets.bottom + 30 }]}
         keyboardShouldPersistTaps="handled">

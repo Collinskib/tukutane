@@ -32,7 +32,7 @@ function Gate() {
   }, [user, loading, incomplete, segments, justJoined, clearJoin]);
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.cream } }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }}>
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="auth" />
       <Stack.Screen name="complete-profile" />

@@ -2,7 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View, RefreshControl } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '../../lib/api';
-import { Avatar, Empty, Loading, Screen } from '../../components/ui';
+import { Avatar, Empty, Err, Loading, Screen } from '../../components/ui';
 import TopBar from '../../components/TopBar';
 import { C } from '../../lib/theme';
 
@@ -21,12 +21,15 @@ export default function Chats() {
   const [echats, setEchats] = useState<EChat[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [err, setErr] = useState('');
 
   const load = useCallback(async () => {
-    try {
-      const [c, e] = await Promise.all([api('conversations'), api('event-chats')]);
-      setItems(c.items); setEchats(e.items);
-    } catch { /* offline */ }
+    const [c, e] = await Promise.allSettled([api('conversations'), api('event-chats')]);
+    if (c.status === 'fulfilled') setItems(c.value.items);
+    if (e.status === 'fulfilled') setEchats(e.value.items);
+    if (c.status === 'rejected') setErr(c.reason?.message || 'Could not load chats.');
+    else if (e.status === 'rejected') setErr('Group chats failed to load.');
+    else setErr('');
     setLoading(false); setRefreshing(false);
   }, []);
 
@@ -47,10 +50,12 @@ export default function Chats() {
           <Text style={[s.tabT, tab === 'groups' && s.tabOnT]}>Groups</Text>
         </Pressable>
       </View>
+      <Err msg={err} />
       {tab === 'chats' ? (
         <FlatList
           data={items}
           keyExtractor={(c) => String(c.id)}
+          contentContainerStyle={{ paddingBottom: 120 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={C.green} />}
           renderItem={({ item: c }) => (
             <Pressable style={s.row} onPress={() => router.push(`/chat/${c.id}`)}>
@@ -71,6 +76,7 @@ export default function Chats() {
         <FlatList
           data={echats}
           keyExtractor={(g) => String(g.id)}
+          contentContainerStyle={{ paddingBottom: 120 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={C.green} />}
           renderItem={({ item: g }) => (
             <Pressable style={s.row} onPress={() => router.push({ pathname: '/event/chat', params: { id: String(g.id), title: g.title } })}>

@@ -108,7 +108,7 @@ export default function People() {
         <FlatList
           data={tab === 'friends' ? fd.friends : []}
           keyExtractor={(p) => String(p.id)}
-          contentContainerStyle={{ paddingHorizontal: 16 }}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={C.green} />}
           renderItem={({ item: p }) => (
             <Row p={p}>
@@ -164,6 +164,7 @@ export default function People() {
       <FlatList
         data={items}
         keyExtractor={(p) => String(p.id)}
+        contentContainerStyle={{ paddingBottom: 120 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={C.green} />}
         ListHeaderComponent={
           <View>

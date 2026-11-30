@@ -42,6 +42,7 @@ export default function Plans() {
       <FlatList
         data={tab === 'invites' ? invites : items}
         keyExtractor={(x: any) => String(tab === 'invites' ? x.inviteId : x.id)}
+        contentContainerStyle={{ paddingBottom: 120 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={C.green} />}
         ListHeaderComponent={
           <View>
