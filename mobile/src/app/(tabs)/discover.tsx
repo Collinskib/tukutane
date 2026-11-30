@@ -1,9 +1,10 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { FlatList, ImageBackground, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/store';
-import { Btn, Chip, Empty, Err, Input, Loading, Screen, Select } from '../../components/ui';
+import { Chip, Empty, Err, Input, Loading, Screen, Select } from '../../components/ui';
 import EventCard, { Ev } from '../../components/EventCard';
 import TopBar from '../../components/TopBar';
 import { C, serifBlack } from '../../lib/theme';
@@ -46,6 +47,7 @@ export default function Discover() {
   };
 
   const subs = f.county ? Object.keys(meta?.areas?.[f.county] ?? {}) : [];
+  const activeFilterCount = [f.county, f.area, f.interest, f.when, f.cost].filter(Boolean).length + (f.sort !== 'soon' ? 1 : 0);
 
   return (
     <Screen>
@@ -61,7 +63,7 @@ export default function Discover() {
         ListHeaderComponent={
           <View>
             <View style={s.hubRow}>
-              <Pressable style={s.hubBtn} onPress={() => router.push('/people')}>
+              <Pressable style={s.hubBtn} onPress={() => router.push('/friends')}>
                 <Text style={s.hubEmoji}>🧑‍🤝‍🧑</Text>
                 <Text style={s.hubTxt}>People</Text>
               </Pressable>
@@ -80,7 +82,9 @@ export default function Discover() {
               source={require('../../../assets/hero.webp')}
               style={s.hero} imageStyle={{ borderRadius: 22 }}>
               <View style={s.heroShade}>
-                <Text style={s.heroTitle}>Find your people.</Text>
+                <View style={s.heroChip}>
+                  <Text style={s.heroTitle}>Find your people.</Text>
+                </View>
               </View>
             </ImageBackground>
 
@@ -88,7 +92,17 @@ export default function Discover() {
               <View style={{ flex: 1 }}>
                 <Input placeholder="Search events, places…" value={f.q} onChangeText={onSearch} />
               </View>
-              <Btn label={showFilters ? 'Hide filters' : 'Filters'} ghost small onPress={() => setShowFilters((v) => !v)} />
+              <Pressable
+                style={[s.filterBtn, showFilters && s.filterBtnOn]}
+                onPress={() => setShowFilters((v) => !v)}>
+                <Ionicons name="options-outline" size={17} color={showFilters ? '#fff' : C.green} />
+                <Text style={[s.filterBtnT, showFilters && { color: '#fff' }]}>
+                  {showFilters ? 'Hide' : 'Filters'}
+                </Text>
+                {!showFilters && activeFilterCount > 0 && (
+                  <View style={s.filterDot}><Text style={s.filterDotT}>{activeFilterCount}</Text></View>
+                )}
+              </Pressable>
             </View>
 
             {showFilters && (
@@ -119,12 +133,6 @@ export default function Discover() {
               </View>
             )}
 
-            <View style={{ flexDirection: 'row', gap: 14, marginBottom: 10 }}>
-              <Text style={s.links} onPress={() => router.push('/groups')}>Groups</Text>
-              <Text style={s.links} onPress={() => router.push('/friends')}>Friends</Text>
-              <Text style={s.links} onPress={() => router.push('/invites')}>Invites</Text>
-            </View>
-
             <Text style={s.h2}>Events nearby</Text>
             <Err msg={err} />
             {loading && <Loading />}
@@ -147,11 +155,28 @@ const s = StyleSheet.create({
   hubTxt: { color: C.deep, fontWeight: '700', fontSize: 13 },
   hero: { height: 156, marginBottom: 14 },
   heroShade: {
-    flex: 1, borderRadius: 22, backgroundColor: 'rgba(22,62,49,0.55)',
+    flex: 1, borderRadius: 22, backgroundColor: 'rgba(22,62,49,0.22)',
     padding: 12, justifyContent: 'flex-end',
   },
-  heroTitle: { fontFamily: serifBlack, fontSize: 24, color: '#fff8e3' },
+  heroChip: {
+    alignSelf: 'flex-start', borderRadius: 14,
+    backgroundColor: 'rgba(22,62,49,0.55)',
+    paddingHorizontal: 14, paddingVertical: 8,
+  },
+  heroTitle: { fontFamily: serifBlack, fontSize: 22, color: '#fff8e3' },
+  filterBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    backgroundColor: C.card, borderWidth: 1, borderColor: '#d8ddd3',
+    borderRadius: 99, paddingHorizontal: 14,
+  },
+  filterBtnOn: { backgroundColor: C.green, borderColor: C.green },
+  filterBtnT: { color: C.green, fontWeight: '700', fontSize: 13 },
+  filterDot: {
+    minWidth: 18, height: 18, borderRadius: 9,
+    backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  filterDotT: { color: '#fff', fontSize: 10, fontWeight: '800' },
   filters: { marginBottom: 12 },
-  links: { color: C.green, fontWeight: '600', fontSize: 15 },
   h2: { fontFamily: serifBlack, fontSize: 22, color: C.ink, marginBottom: 10 },
 });

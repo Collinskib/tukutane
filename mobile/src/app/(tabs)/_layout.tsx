@@ -79,8 +79,6 @@ export default function TabsLayout() {
       <Tabs.Screen name="chats" options={{ title: 'Messages' }} />
       <Tabs.Screen name="discover" options={{ title: 'Home' }} />
       <Tabs.Screen name="plans" options={{ title: 'My Plan' }} />
-      {/* Still routable via /people, just not a tab item. */}
-      <Tabs.Screen name="people" options={{ href: null }} />
     </Tabs>
   );
 }

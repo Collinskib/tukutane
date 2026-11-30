@@ -19,7 +19,6 @@ const NAV: [string, string, keyof typeof Ionicons.glyphMap][] = [
   ['Friends', '/friends', 'people'],
   ['Groups', '/groups', 'grid'],
   ['Invites', '/invites', 'mail'],
-  ['People you may know', '/people', 'sparkles'],
 ];
 
 // Staggered fade+rise+scale entrance, per the reference's playful feel.
@@ -106,7 +105,7 @@ export default function Friends() {
 
   return (
     <Screen pad={false} bottom>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 110 }} showsVerticalScrollIndicator={false}>
         <Pop>
           <View style={s.topRow}>
             <Pressable style={s.circleBtn} onPress={() => router.back()}>
@@ -230,6 +229,14 @@ export default function Friends() {
           </Pop>
         )}
       </ScrollView>
+      <Pop delay={480} style={s.fabWrap}>
+        <Pressable
+          style={({ pressed }) => [s.fab, pressed && { transform: [{ scale: 0.94 }] }]}
+          onPress={() => router.push('/people')}>
+          <Ionicons name="sparkles" size={18} color="#f4ab77" />
+          <Text style={s.fabT}>People you may know</Text>
+        </Pressable>
+      </Pop>
     </Screen>
   );
 }
@@ -267,4 +274,13 @@ const s = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: 4 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7, gap: 8 },
   more: { color: C.green, fontWeight: '600', marginTop: 10 },
+  fabWrap: { position: 'absolute', bottom: 22, right: 16 },
+  fab: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: C.ink, borderRadius: 99,
+    paddingHorizontal: 19, paddingVertical: 14,
+    shadowColor: '#1e1b18', shadowOpacity: 0.35, shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 }, elevation: 8,
+  },
+  fabT: { color: '#f5ead9', fontWeight: '700', fontSize: 13.5 },
 });
