@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { FlatList, ImageBackground, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, ImageBackground, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/store';
@@ -64,9 +64,22 @@ export default function Discover() {
               source={require('../../../assets/hero.webp')}
               style={s.hero} imageStyle={{ borderRadius: 22 }}>
               <View style={s.heroShade}>
-                <Text style={s.heroKick}>ACROSS KENYA</Text>
+                <View style={s.hubRow}>
+                  <Pressable style={s.hubBtn} onPress={() => router.push('/people')}>
+                    <Text style={s.hubEmoji}>🧑‍🤝‍🧑</Text>
+                    <Text style={s.hubTxt}>People</Text>
+                  </Pressable>
+                  <Pressable style={s.hubBtn} onPress={() => router.push('/events')}>
+                    <Text style={s.hubEmoji}>📅</Text>
+                    <Text style={s.hubTxt}>Events</Text>
+                  </Pressable>
+                  <Pressable style={s.hubBtn} onPress={() => router.push('/venues')}>
+                    <Text style={s.hubEmoji}>🏪</Text>
+                    <Text style={s.hubTxt}>Business</Text>
+                  </Pressable>
+                </View>
+                <View style={{ flex: 1 }} />
                 <Text style={s.heroTitle}>Find your people.</Text>
-                <Text style={s.heroSub}>Find a game to watch, a place to dance, or a group to spend your Saturday with.</Text>
               </View>
             </ImageBackground>
 
@@ -108,7 +121,6 @@ export default function Discover() {
 
             <View style={{ flexDirection: 'row', gap: 14, marginBottom: 10 }}>
               <Text style={s.links} onPress={() => router.push('/groups')}>Groups</Text>
-              <Text style={s.links} onPress={() => router.push('/venues')}>Venues</Text>
               <Text style={s.links} onPress={() => router.push('/friends')}>Friends</Text>
               <Text style={s.links} onPress={() => router.push('/invites')}>Invites</Text>
             </View>
@@ -125,14 +137,19 @@ export default function Discover() {
 }
 
 const s = StyleSheet.create({
-  hero: { height: 220, marginBottom: 16 },
+  hero: { height: 148, marginBottom: 14 },
   heroShade: {
     flex: 1, borderRadius: 22, backgroundColor: 'rgba(22,62,49,0.55)',
-    padding: 22, justifyContent: 'flex-end',
+    padding: 12,
   },
-  heroKick: { color: C.sand, fontWeight: '700', letterSpacing: 2, fontSize: 11 },
-  heroTitle: { fontFamily: serifBlack, fontSize: 34, color: '#fff8e3', marginVertical: 4 },
-  heroSub: { color: '#e0e8df', fontSize: 13, maxWidth: 280 },
+  hubRow: { flexDirection: 'row', gap: 8 },
+  hubBtn: {
+    flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2,
+    backgroundColor: 'rgba(250,248,242,0.94)', borderRadius: 14, paddingVertical: 8,
+  },
+  hubEmoji: { fontSize: 19 },
+  hubTxt: { color: C.deep, fontWeight: '700', fontSize: 13 },
+  heroTitle: { fontFamily: serifBlack, fontSize: 24, color: '#fff8e3' },
   filters: { marginBottom: 12 },
   links: { color: C.green, fontWeight: '600', fontSize: 15 },
   h2: { fontFamily: serifBlack, fontSize: 22, color: C.ink, marginBottom: 10 },

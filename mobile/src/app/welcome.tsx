@@ -16,7 +16,7 @@ export default function Welcome() {
         <Text style={s.title}>Karibu, {first}!</Text>
         <Text style={s.sub}>You made it. What would you like to do first?</Text>
 
-        <Pressable style={[s.tile, { backgroundColor: C.green }]} onPress={() => router.replace('/(tabs)/create')}>
+        <Pressable style={[s.tile, { backgroundColor: C.green }]} onPress={() => router.push('/event/edit')}>
           <Text style={s.tileEmoji}>📅</Text>
           <View style={{ flex: 1 }}>
             <Text style={s.tileTitle}>Plan an event</Text>

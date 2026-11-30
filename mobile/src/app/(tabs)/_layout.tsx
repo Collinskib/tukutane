@@ -1,9 +1,11 @@
 import React, { useCallback, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Tabs, router, useFocusEffect } from 'expo-router';
+import { Tabs, useFocusEffect } from 'expo-router';
 import { api } from '../../lib/api';
 import { C } from '../../lib/theme';
+
+export const unstable_settings = { initialRouteName: 'discover' };
 
 function TabIcon({ emoji, focused }: { emoji: string; focused: boolean }) {
   return <Text style={{ fontSize: 22, opacity: focused ? 1 : 0.5 }}>{emoji}</Text>;
@@ -38,38 +40,21 @@ export default function TabsLayout() {
         },
         tabBarLabelStyle: { fontSize: 11 },
       }}>
-      <Tabs.Screen name="discover" options={{
-        title: 'Discover',
-        tabBarIcon: (p) => <TabIcon emoji="🔎" focused={p.focused} />,
-      }} />
-      <Tabs.Screen name="people" options={{
-        title: 'People',
-        tabBarIcon: (p) => <TabIcon emoji="🧑‍🤝‍🧑" focused={p.focused} />,
-      }} />
-      <Tabs.Screen
-        name="create"
-        options={{
-          title: '',
-          tabBarIcon: () => (
-            <View style={{
-              width: 46, height: 46, borderRadius: 23, backgroundColor: C.accent,
-              alignItems: 'center', justifyContent: 'center', marginTop: -18,
-            }}>
-              <Text style={{ color: '#fff', fontSize: 26, fontWeight: '600', marginTop: -2 }}>＋</Text>
-            </View>
-          ),
-        }}
-        listeners={{ tabPress: (e) => { e.preventDefault(); router.push('/event/edit'); } }}
-      />
       <Tabs.Screen name="chats" options={{
-        title: 'Chats',
+        title: 'Messages',
         tabBarBadge: unread > 0 ? unread : undefined,
         tabBarIcon: (p) => <TabIcon emoji="💬" focused={p.focused} />,
       }} />
+      <Tabs.Screen name="discover" options={{
+        title: 'Home',
+        tabBarIcon: (p) => <TabIcon emoji="🏠" focused={p.focused} />,
+      }} />
       <Tabs.Screen name="plans" options={{
-        title: 'Plans',
+        title: 'My Plan',
         tabBarIcon: (p) => <TabIcon emoji="📅" focused={p.focused} />,
       }} />
+      {/* Still routable via /people, just not a tab item. */}
+      <Tabs.Screen name="people" options={{ href: null }} />
     </Tabs>
   );
 }
