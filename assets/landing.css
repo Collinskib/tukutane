@@ -37,18 +37,20 @@ html,body{overflow-x:clip}
 /* ---------- nav ---------- */
 .lp-nav{position:fixed;inset:0 0 auto;z-index:50;display:flex;align-items:center;gap:20px;padding:16px 26px;transition:background .3s,box-shadow .3s}
 .lp-nav.lp-solid{background:var(--paper-9);backdrop-filter:blur(12px);box-shadow:0 1px 0 var(--line-l);padding:10px 26px}
-.lp-nav.lp-solid .lp-links a{color:var(--mut-l)}
-.lp-nav.lp-solid .lp-links a:hover{color:var(--ink-l)}
+.lp-nav.lp-solid .lp-tabs{background:rgba(22,62,49,.06);border-color:var(--line-l)}
+.lp-nav.lp-solid .lp-tabs a{color:var(--mut-l)}
+.lp-nav.lp-solid .lp-tabs a:hover{background:var(--card-l);color:var(--ink-l);box-shadow:0 1px 4px var(--sh-4)}
 .lp-nav.lp-solid .lp-logo span{color:var(--ink-l)}
 .lp-nav.lp-solid .lp-burger span{background:var(--ink-l)}
 .lp-logo{display:inline-flex;align-items:center;gap:10px;text-decoration:none}
 .lp-logo img{width:36px;height:36px;border-radius:10px;object-fit:cover;box-shadow:0 2px 10px var(--bk-35)}
 .lp-logo span{font:700 24px/1 var(--serif);letter-spacing:.01em;color:var(--ink)}
 .lp-logo i{font-style:normal;color:var(--accent)}
-.lp-links{margin-left:auto;display:flex;align-items:center;gap:26px}
-.lp-links a{text-decoration:none;font-size:14.5px;font-weight:600;color:var(--mut);transition:color .15s}
-.lp-links a:hover{color:var(--ink)}
-.lp-links a:active{color:var(--cream)}
+.lp-links{margin-left:auto;display:flex;align-items:center;gap:14px}
+.lp-tabs{display:inline-flex;align-items:center;gap:2px;padding:4px;border-radius:99px;background:var(--cr-10);border:1px solid var(--line-d);backdrop-filter:blur(10px)}
+.lp-tabs a{text-decoration:none;padding:7px 16px;border-radius:99px;font-size:14px;font-weight:600;color:var(--mut);transition:color .15s,background .2s,box-shadow .2s,transform .12s}
+.lp-tabs a:hover{background:rgba(255,248,227,.94);color:var(--g2);box-shadow:0 2px 12px var(--bk-35)}
+.lp-tabs a:active{transform:scale(.95)}
 .lp-join{background:var(--accent-deep);color:var(--cream)!important;padding:12px 24px;border-radius:99px;font-weight:700;box-shadow:0 4px 18px var(--acc-40);transition:transform .15s,box-shadow .25s,background .2s}
 .lp-join:hover{transform:translateY(-2px);background:var(--accent-dark);box-shadow:0 8px 26px var(--acc-50)}
 .lp-join:active{transform:scale(.97)}

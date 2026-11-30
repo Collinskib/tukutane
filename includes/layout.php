@@ -16,7 +16,7 @@ function page_head(string $title, string $head = '', string $bodyClass = ''): vo
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/assets/icons/icon-192.png">
-<link rel="stylesheet" href="/assets/style.css?v=47">
+<link rel="stylesheet" href="/assets/style.css?v=48">
 <?= $head ?>
 <script defer src="/assets/alpine.min.js?v=1"></script>
 <script defer src="/assets/app.js?v=14"></script>
@@ -31,12 +31,16 @@ function site_header(string $active = ''): void {
 <header class="site">
   <nav>
     <a class="brand" href="/index.php"><img class="brand-logo" src="/assets/icons/logo.png" alt="">Nipange<i>.</i></a>
-    <a class="btn nav-link <?= $active === 'discover' ? 'active' : '' ?>" href="<?= user() ? '/index.php' : '/index.php?view=discover' ?>">Home</a>
-    <a class="btn nav-link <?= $active === 'people' ? 'active' : '' ?>" href="/people.php">People</a>
-    <a class="btn nav-link <?= $active === 'groups' ? 'active' : '' ?>" href="/groups.php">Groups</a>
-    <a class="btn nav-link nav-about <?= $active === 'about' ? 'active' : '' ?>" href="/about.php">About</a>
+    <span class="navtabs" role="tablist">
+      <a class="nav-link <?= $active === 'discover' ? 'active' : '' ?>" role="tab" aria-selected="<?= $active === 'discover' ? 'true' : 'false' ?>" href="<?= user() ? '/index.php' : '/index.php?view=discover' ?>">Home</a>
+      <a class="nav-link <?= $active === 'people' ? 'active' : '' ?>" role="tab" aria-selected="<?= $active === 'people' ? 'true' : 'false' ?>" href="/people.php">People</a>
+      <a class="nav-link <?= $active === 'groups' ? 'active' : '' ?>" role="tab" aria-selected="<?= $active === 'groups' ? 'true' : 'false' ?>" href="/groups.php">Groups</a>
+      <a class="nav-link nav-about <?= $active === 'about' ? 'active' : '' ?>" role="tab" aria-selected="<?= $active === 'about' ? 'true' : 'false' ?>" href="/about.php">About</a>
+      <?php if ($u): ?>
+      <a class="nav-link <?= $active === 'plans' ? 'active' : '' ?>" role="tab" aria-selected="<?= $active === 'plans' ? 'true' : 'false' ?>" href="/plans.php">My plans</a>
+      <?php endif; ?>
+    </span>
     <?php if ($u): ?>
-    <a class="btn nav-link <?= $active === 'plans' ? 'active' : '' ?>" href="/plans.php">My plans</a>
     <a class="primary nav-create" href="/create.php">+ Create event</a>
     <span class="nav-right" x-data="{open:false}">
       <a class="icon-btn" href="/messages.php" aria-label="Messages" id="chat">

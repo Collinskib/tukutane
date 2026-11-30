@@ -25,7 +25,7 @@ function landing_page(): void {
 <link rel="icon" href="/assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/assets/icons/icon-192.png">
 <link rel="preload" as="image" href="/assets/landing/hero.jpg">
-<link rel="stylesheet" href="/assets/landing.css?v=13">
+<link rel="stylesheet" href="/assets/landing.css?v=14">
 <script>document.documentElement.classList.add('js')</script>
 </head>
 <body class="lp">
@@ -33,9 +33,11 @@ function landing_page(): void {
 <header class="lp-nav" id="lpnav">
   <a class="lp-logo" href="/index.php"><img src="/assets/icons/logo.png" alt="Nipange"><span>Nipange<i>.</i></span></a>
   <nav class="lp-links" aria-label="Main">
-    <a href="<?= e($ev) ?>">Explore</a>
-    <a href="/about.php">About</a>
-    <a href="/auth.php">Log in</a>
+    <span class="lp-tabs" role="tablist">
+      <a href="<?= e($ev) ?>" role="tab">Explore</a>
+      <a href="/about.php" role="tab">About</a>
+      <a href="/auth.php" role="tab">Log in</a>
+    </span>
     <a class="lp-join" href="/auth.php?mode=register">Get started</a>
   </nav>
   <button class="lp-burger" id="lpburger" aria-label="Open menu" aria-expanded="false" aria-controls="lpmenu"><span></span><span></span><span></span></button>

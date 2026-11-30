@@ -39,9 +39,12 @@ a.brand{text-decoration:none}
 .nav-create,.nav-join{text-decoration:none;padding:9px 16px;border-radius:99px;font-weight:600;font-family:var(--sans);border:1px solid transparent;transition:transform var(--dur-fast) var(--ease-out),box-shadow var(--dur-ui) var(--ease-out)}
 .nav-create:hover,.nav-join:hover{transform:translateY(-1px);box-shadow:var(--shadow)}
 .nav-create:active,.nav-join:active{transform:scale(.96)}
-.nav-link{position:relative}
-.nav-link::after{content:"";position:absolute;left:14px;right:14px;bottom:5px;height:2px;border-radius:2px;background:var(--accent);transform:scaleX(0);transform-origin:left;transition:transform var(--dur-ui) var(--ease-out)}
-.nav-link.active::after{transform:scaleX(1);background:var(--cream)}
+.navtabs{display:inline-flex;align-items:center;gap:3px;margin:0 auto;padding:4px;background:var(--mist);border:1px solid var(--line-soft);border-radius:var(--r-pill);max-width:100%;overflow-x:auto;scrollbar-width:none}
+.navtabs::-webkit-scrollbar{display:none}
+.nav-link{flex:none;position:relative;background:transparent;border:0;border-radius:var(--r-pill);padding:8px 16px;font-size:.93rem;font-weight:600;color:var(--ink-soft);text-decoration:none;transition:color var(--dur-fast),background var(--dur-ui) var(--ease-out),box-shadow var(--dur-ui) var(--ease-out),transform var(--dur-fast) var(--ease-out)}
+@media(hover:hover) and (pointer:fine){.nav-link:hover{color:var(--ink)}}
+.nav-link:active{transform:scale(.95)}
+.navtabs .nav-link.active{background:var(--card);color:var(--ink);border-color:transparent;box-shadow:0 1px 3px rgba(22,62,49,.18),0 1px 0 rgba(255,255,255,.7) inset}
 .icon-btn{position:relative;background:none;border:0;font-size:20px;padding:6px;text-decoration:none;display:inline-block}
 .badge{position:absolute;top:0;right:-2px;min-width:17px;height:17px;border-radius:99px;background:var(--accent);color:#fff;font:700 10px/17px var(--sans);text-align:center;padding:0 4px;transition:transform var(--dur-ui) var(--ease-out)}
 .badge.bump{transform:scale(1.35)}
@@ -69,7 +72,7 @@ a.brand{text-decoration:none}
   .bottomnav a:active span{transform:scale(.88)}
   .badge.dot{top:1px;right:calc(50% - 26px)}
   header.site .nav-right .btn[href="auth.php"],header.site .nav-create,header.site .nav-join{display:none}
-  header.site .nav-link{display:none}
+  header.site .navtabs{display:none}
   header.site nav{padding-left:14px;padding-right:14px}
 }
 
