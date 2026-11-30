@@ -33,15 +33,11 @@ function site_header(string $active = ''): void {
     <a class="brand" href="/index.php"><img class="brand-logo" src="/assets/icons/logo.png" alt="">Nipange<i>.</i></a>
     <span class="navtabs" role="tablist">
       <a class="nav-link <?= $active === 'discover' ? 'active' : '' ?>" role="tab" aria-selected="<?= $active === 'discover' ? 'true' : 'false' ?>" href="<?= user() ? '/index.php' : '/index.php?view=discover' ?>">Home</a>
-      <a class="nav-link <?= $active === 'people' ? 'active' : '' ?>" role="tab" aria-selected="<?= $active === 'people' ? 'true' : 'false' ?>" href="/people.php">People</a>
       <a class="nav-link <?= $active === 'groups' ? 'active' : '' ?>" role="tab" aria-selected="<?= $active === 'groups' ? 'true' : 'false' ?>" href="/groups.php">Groups</a>
       <a class="nav-link nav-about <?= $active === 'about' ? 'active' : '' ?>" role="tab" aria-selected="<?= $active === 'about' ? 'true' : 'false' ?>" href="/about.php">About</a>
-      <?php if ($u): ?>
-      <a class="nav-link <?= $active === 'plans' ? 'active' : '' ?>" role="tab" aria-selected="<?= $active === 'plans' ? 'true' : 'false' ?>" href="/plans.php">My plans</a>
-      <?php endif; ?>
     </span>
     <?php if ($u): ?>
-    <a class="primary nav-create" href="/create.php">+ Create event</a>
+    <a class="primary nav-create" href="/plans.php">My plans</a>
     <span class="nav-right" x-data="{open:false}">
       <a class="icon-btn" href="/messages.php" aria-label="Messages" id="chat">
         💬<span class="badge" id="msg-badge" hidden>0</span>
