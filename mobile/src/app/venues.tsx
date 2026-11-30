@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { FlatList, Image, Pressable, StyleSheet, Text, View, RefreshControl } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
+import { openChat } from '../lib/chat';
 import { api, imgUrl } from '../lib/api';
 import { useAuth } from '../lib/store';
 import { Empty, Input, Loading, Screen, Select } from '../components/ui';
@@ -24,12 +25,7 @@ export default function Venues() {
   useFocusEffect(useCallback(() => { setLoading(true); load(); }, [load]));
   const subs = f.county ? Object.keys(meta?.areas?.[f.county] ?? {}) : [];
 
-  const message = async (v: any) => {
-    try {
-      const r = await api('conversation', {}, { uid: v.creatorId });
-      router.push(`/chat/${r.conv}`);
-    } catch { /* gate/offline */ }
-  };
+  const message = (v: any) => openChat(v.creatorId);
 
   return (
     <Screen bottom>

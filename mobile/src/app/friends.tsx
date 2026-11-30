@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { showAlert } from '../lib/sheet';
+import { openChat } from '../lib/chat';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '../lib/api';
 import { Avatar, Btn, Card, Empty, Loading, Screen } from '../components/ui';
@@ -61,10 +62,7 @@ export default function Friends() {
           <Card>
             {d.friends.map((p: F) => (
               <Row key={p.id} p={p}>
-                <Btn label="Message" small ghost onPress={async () => {
-                  const r = await api('conversation', {}, { uid: p.id });
-                  router.push(`/chat/${r.conv}`);
-                }} />
+                <Btn label="Message" small ghost onPress={() => openChat(p.id)} />
               </Row>
             ))}
           </Card>

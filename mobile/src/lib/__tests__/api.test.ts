@@ -35,12 +35,22 @@ describe('token storage (native → SecureStore)', () => {
     expect(A.getItem).not.toHaveBeenCalled();
   });
 
-  it('migrates a legacy AsyncStorage token into SecureStore', async () => {
+  it('falls back to the AsyncStorage mirror when SecureStore is empty', async () => {
     S.getItemAsync.mockResolvedValue(null);
-    A.getItem.mockResolvedValue('legacy-tok');
-    expect(await getToken()).toBe('legacy-tok');
-    expect(S.setItemAsync).toHaveBeenCalledWith('nipange.token', 'legacy-tok');
-    expect(A.removeItem).toHaveBeenCalledWith('nipange.token');
+    A.getItem.mockResolvedValue('mirror-tok');
+    expect(await getToken()).toBe('mirror-tok');
+  });
+
+  it('falls back to the AsyncStorage mirror when SecureStore throws', async () => {
+    S.getItemAsync.mockRejectedValue(new Error('keystore unavailable'));
+    A.getItem.mockResolvedValue('mirror-tok');
+    expect(await getToken()).toBe('mirror-tok');
+  });
+
+  it('still writes the AsyncStorage mirror when SecureStore throws', async () => {
+    S.setItemAsync.mockRejectedValue(new Error('keystore unavailable'));
+    await setToken('abc');
+    expect(A.setItem).toHaveBeenCalledWith('nipange.token', 'abc');
   });
 
   it('returns null when nothing is stored', async () => {

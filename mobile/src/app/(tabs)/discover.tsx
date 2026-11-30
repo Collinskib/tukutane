@@ -59,26 +59,26 @@ export default function Discover() {
         onEndReachedThreshold={0.4}
         ListHeaderComponent={
           <View>
+            <View style={s.hubRow}>
+              <Pressable style={s.hubBtn} onPress={() => router.push('/people')}>
+                <Text style={s.hubEmoji}>🧑‍🤝‍🧑</Text>
+                <Text style={s.hubTxt}>People</Text>
+              </Pressable>
+              <Pressable style={s.hubBtn} onPress={() => router.push('/events')}>
+                <Text style={s.hubEmoji}>📅</Text>
+                <Text style={s.hubTxt}>Events</Text>
+              </Pressable>
+              <Pressable style={s.hubBtn} onPress={() => router.push('/venues')}>
+                <Text style={s.hubEmoji}>🏪</Text>
+                <Text style={s.hubTxt}>Business</Text>
+              </Pressable>
+            </View>
+
             {/* hero */}
             <ImageBackground
               source={require('../../../assets/hero.webp')}
               style={s.hero} imageStyle={{ borderRadius: 22 }}>
               <View style={s.heroShade}>
-                <View style={s.hubRow}>
-                  <Pressable style={s.hubBtn} onPress={() => router.push('/people')}>
-                    <Text style={s.hubEmoji}>🧑‍🤝‍🧑</Text>
-                    <Text style={s.hubTxt}>People</Text>
-                  </Pressable>
-                  <Pressable style={s.hubBtn} onPress={() => router.push('/events')}>
-                    <Text style={s.hubEmoji}>📅</Text>
-                    <Text style={s.hubTxt}>Events</Text>
-                  </Pressable>
-                  <Pressable style={s.hubBtn} onPress={() => router.push('/venues')}>
-                    <Text style={s.hubEmoji}>🏪</Text>
-                    <Text style={s.hubTxt}>Business</Text>
-                  </Pressable>
-                </View>
-                <View style={{ flex: 1 }} />
                 <Text style={s.heroTitle}>Find your people.</Text>
               </View>
             </ImageBackground>
@@ -87,7 +87,7 @@ export default function Discover() {
               <View style={{ flex: 1 }}>
                 <Input placeholder="Search events, places…" value={f.q} onChangeText={onSearch} />
               </View>
-              <Btn label="Filters" ghost small onPress={() => setShowFilters((v) => !v)} />
+              <Btn label={showFilters ? 'Hide filters' : 'Filters'} ghost small onPress={() => setShowFilters((v) => !v)} />
             </View>
 
             {showFilters && (
@@ -101,23 +101,22 @@ export default function Discover() {
                 <Select label="Sort" value={f.sort}
                   options={SORT.map(([v, l]) => ({ value: v, label: l }))}
                   onChange={(v) => applyF({ sort: v })} />
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 2 }}>
+                  {['All interests', ...(meta?.categories ?? [])].map((c) => (
+                    <Chip key={c} label={c} active={(f.interest || 'All interests') === c}
+                      onPress={() => applyF({ interest: c === 'All interests' ? '' : c })} />
+                  ))}
+                </ScrollView>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  {WHEN.map(([v, l]) => (
+                    <Chip key={v} label={l} active={f.when === v} onPress={() => applyF({ when: v })} />
+                  ))}
+                  {COST.map(([v, l]) => (
+                    <Chip key={v} label={l} active={f.cost === v} onPress={() => applyF({ cost: v })} />
+                  ))}
+                </ScrollView>
               </View>
             )}
-
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 2 }}>
-              {['All interests', ...(meta?.categories ?? [])].map((c) => (
-                <Chip key={c} label={c} active={(f.interest || 'All interests') === c}
-                  onPress={() => applyF({ interest: c === 'All interests' ? '' : c })} />
-              ))}
-            </ScrollView>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {WHEN.map(([v, l]) => (
-                <Chip key={v} label={l} active={f.when === v} onPress={() => applyF({ when: v })} />
-              ))}
-              {COST.map(([v, l]) => (
-                <Chip key={v} label={l} active={f.cost === v} onPress={() => applyF({ cost: v })} />
-              ))}
-            </ScrollView>
 
             <View style={{ flexDirection: 'row', gap: 14, marginBottom: 10 }}>
               <Text style={s.links} onPress={() => router.push('/groups')}>Groups</Text>
@@ -137,18 +136,19 @@ export default function Discover() {
 }
 
 const s = StyleSheet.create({
-  hero: { height: 148, marginBottom: 14 },
-  heroShade: {
-    flex: 1, borderRadius: 22, backgroundColor: 'rgba(22,62,49,0.55)',
-    padding: 12,
-  },
-  hubRow: { flexDirection: 'row', gap: 8 },
+  hubRow: { flexDirection: 'row', gap: 8, marginBottom: 10 },
   hubBtn: {
     flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2,
-    backgroundColor: 'rgba(250,248,242,0.94)', borderRadius: 14, paddingVertical: 8,
+    backgroundColor: C.card, borderWidth: 1, borderColor: '#e4e6db',
+    borderRadius: 14, paddingVertical: 10,
   },
-  hubEmoji: { fontSize: 19 },
+  hubEmoji: { fontSize: 20 },
   hubTxt: { color: C.deep, fontWeight: '700', fontSize: 13 },
+  hero: { height: 156, marginBottom: 14 },
+  heroShade: {
+    flex: 1, borderRadius: 22, backgroundColor: 'rgba(22,62,49,0.55)',
+    padding: 12, justifyContent: 'flex-end',
+  },
   heroTitle: { fontFamily: serifBlack, fontSize: 24, color: '#fff8e3' },
   filters: { marginBottom: 12 },
   links: { color: C.green, fontWeight: '600', fontSize: 15 },

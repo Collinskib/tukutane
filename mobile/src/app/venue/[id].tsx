@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { openChat } from '../../lib/chat';
 import { api, imgUrl } from '../../lib/api';
 import { useAuth } from '../../lib/store';
 import { Btn, Empty, Loading, Screen } from '../../components/ui';
@@ -33,12 +34,7 @@ export default function VenueDetail() {
         {!!v.desc && <Text style={s.desc}>{v.desc}</Text>}
         <View style={{ flexDirection: 'row', gap: 8, marginVertical: 12 }}>
           {!mine && (
-            <Btn label="💬 Message business" small onPress={async () => {
-              try {
-                const r = await api('conversation', {}, { uid: v.creatorId });
-                router.push(`/chat/${r.conv}`);
-              } catch { /* gate/offline */ }
-            }} />
+            <Btn label="💬 Message business" small onPress={() => openChat(v.creatorId)} />
           )}
           {mine && (
             <Btn label="Edit business" small ghost onPress={() => router.push({ pathname: '/venue/edit', params: { id } })} />

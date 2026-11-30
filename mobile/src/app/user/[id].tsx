@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { showAlert } from '../../lib/sheet';
+import { openChat } from '../../lib/chat';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/store';
@@ -33,12 +34,7 @@ export default function UserProfile() {
     catch (e: any) { showAlert('Oops', e.message); }
   };
 
-  const message = async () => {
-    try {
-      const r = await api('conversation', {}, { uid: u.id });
-      router.push(`/chat/${r.conv}`);
-    } catch (e: any) { showAlert('Oops', e.message); }
-  };
+  const message = () => openChat(u.id);
 
   return (
     <Screen pad={false} bottom>

@@ -1,6 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View, RefreshControl } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
+import { openChat } from '../../lib/chat';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/store';
 import { Avatar, Btn, Card, Chip, Empty, Err, Input, Loading, Screen, Select } from '../../components/ui';
@@ -67,12 +68,7 @@ export default function People() {
     catch { /* transient */ }
   };
 
-  const message = async (uid: number) => {
-    try {
-      const r = await api('conversation', {}, { uid });
-      router.push(`/chat/${r.conv}`);
-    } catch { /* gate/offline */ }
-  };
+  const message = (uid: number) => openChat(uid);
 
   const label = (p: P) =>
     p.isFriend ? 'Friends ✓'
@@ -258,7 +254,7 @@ const s = StyleSheet.create({
   btnDone: { borderColor: C.green, backgroundColor: '#dce9d3' },
   btnT: { fontSize: 13, fontWeight: '600', color: C.ink },
   btnDoneT: { color: C.green },
-  quote: { width: 108, flexDirection: 'row', gap: 4, alignItems: 'flex-start' },
+  quote: { width: '32%', flexDirection: 'row', gap: 4, alignItems: 'flex-start' },
   qm: { color: C.accent, fontFamily: serif, fontSize: 22, lineHeight: 20 },
   qt: { flex: 1, fontFamily: serif, fontStyle: 'italic', fontSize: 12.5, lineHeight: 17, color: C.soft },
 });
