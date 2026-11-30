@@ -10,7 +10,8 @@ function when(string $eventAt): string {
             ->format('D, M j, g:i A') . ' EAT';
 }
 
-function time_ago(string $ts): string {
+function time_ago(?string $ts): string {
+    if (!$ts) return '';
     $d = time() - strtotime($ts);
     if ($d < 60) return 'just now';
     if ($d < 3600) return intdiv($d, 60) . 'm ago';
