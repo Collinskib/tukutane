@@ -1,5 +1,5 @@
 <?php
-// Admin-only diagnostic: report deployed file state.
+// Admin-only diagnostic: report deployed file state + friendship data.
 require_once __DIR__ . '/includes/bootstrap.php';
 require_login();
 require_admin();
@@ -10,4 +10,16 @@ foreach ($files as $f) {
     echo "$f | mtime=" . date('Y-m-d H:i', filemtime($p)) . ' | ' . substr(md5_file($p), 0, 10) . "\n";
 }
 echo 'people() has fx exclusion: ' . (strpos(file_get_contents(__DIR__ . '/includes/db.php'), 'friendships fx') !== false ? 'YES' : 'NO') . "\n";
-echo 'opcache: ' . (function_exists('opcache_get_status') ? 'present' : 'none') . "\n";
+echo 'opcache: ' . (function_exists('opcache_get_status') ? 'present' : 'none') . "\n\n";
+
+$uid = user_id();
+echo "viewer: $uid\n";
+$st = db()->prepare('SELECT id, requester_id, addressee_id, status FROM friendships WHERE requester_id=:u OR addressee_id=:u ORDER BY id');
+$st->execute([':u' => $uid]);
+foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r)
+    echo "friendship {$r['id']}: {$r['requester_id']} -> {$r['addressee_id']} = {$r['status']}\n";
+
+echo "\npeople() results (is_friend should exclude):\n";
+$rows = people(['my_interests' => [], 'q' => '', 'county' => '', 'area' => '', 'interest' => ''], $uid);
+foreach ($rows as $r)
+    echo "  {$r['id']} {$r['name']} | is_friend={$r['is_friend']} rel={$r['rel_status']}\n";
