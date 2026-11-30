@@ -219,14 +219,18 @@ export default function People() {
 
 const s = StyleSheet.create({
   back: { color: C.green, fontWeight: '600', marginBottom: 10 },
-  tabs: { flexDirection: 'row', gap: 8, marginBottom: 12 },
-  tab: {
-    flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 99,
-    borderWidth: 1, borderColor: '#d8ddd3', backgroundColor: C.card,
+  tabs: {
+    flexDirection: 'row', gap: 3, marginBottom: 12,
+    backgroundColor: '#f0e8e0', borderRadius: 99, padding: 4,
   },
-  tabOn: { backgroundColor: C.green, borderColor: C.green },
-  tabT: { fontWeight: '700', fontSize: 13, color: C.ink },
-  tabOnT: { color: '#fff' },
+  tab: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 99 },
+  tabOn: {
+    backgroundColor: '#fff',
+    shadowColor: '#3f2c1e', shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 1 },
+    elevation: 2,
+  },
+  tabT: { fontWeight: '600', fontSize: 12.5, color: C.soft },
+  tabOnT: { color: C.ink, fontWeight: '700' },
   sh: { fontWeight: '700', color: C.ink, marginTop: 4, marginBottom: 8 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7, gap: 8 },
 });

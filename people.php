@@ -47,10 +47,10 @@ site_header('people');
     <a href="/venues.php">🏪 Business</a>
   </nav>
 
-  <div class="tabs" style="border:0;margin:0 0 16px;display:inline-flex">
-    <a href="people.php?tab=friends" class="<?= $tab === 'friends' ? 'active' : '' ?>">Friends</a>
-    <a href="people.php" class="<?= $tab === 'add' ? 'active' : '' ?>">Add friends</a>
-    <a href="people.php?tab=requests" class="<?= $tab === 'requests' ? 'active' : '' ?>">Requests<?= count($incoming) ? ' (' . count($incoming) . ')' : '' ?></a>
+  <div class="segtabs" role="tablist" style="margin:0 0 16px">
+    <a href="people.php?tab=friends" role="tab" aria-selected="<?= $tab === 'friends' ? 'true' : 'false' ?>" class="<?= $tab === 'friends' ? 'active' : '' ?>">Friends</a>
+    <a href="people.php" role="tab" aria-selected="<?= $tab === 'add' ? 'true' : 'false' ?>" class="<?= $tab === 'add' ? 'active' : '' ?>">Add friends</a>
+    <a href="people.php?tab=requests" role="tab" aria-selected="<?= $tab === 'requests' ? 'true' : 'false' ?>" class="<?= $tab === 'requests' ? 'active' : '' ?>">Requests<?= count($incoming) ? ' (' . count($incoming) . ')' : '' ?></a>
   </div>
 
   <?php if ($tab === 'friends'): ?>

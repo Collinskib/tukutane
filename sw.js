@@ -1,8 +1,8 @@
 // Nipange service worker — static shell + offline fallback only.
 // NEVER caches API responses, messages, or account pages.
-const CACHE = 'nipange-v48';
+const CACHE = 'nipange-v49';
 const STATIC = [
-  '/assets/style.css?v=51',
+  '/assets/style.css?v=52',
   '/assets/app.js?v=13',
   '/assets/alpine.min.js?v=1',
   '/assets/icons/icon-192.png',
