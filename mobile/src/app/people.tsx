@@ -116,7 +116,8 @@ export default function People() {
             <PersonCard
               index={index} style={{ flex: 1 }}
               photo={p.photo} name={p.name} badge={p.place || undefined}
-              action="Message" onAction={() => message(p.id)}
+              action="Message" actionIcon="chatbubble"
+              onAction={() => message(p.id)}
               onPress={() => router.push(`/user/${p.id}`)} />
           )}
           ListHeaderComponent={
@@ -205,6 +206,7 @@ export default function People() {
             badge={p.place || undefined}
             sub={p.shared?.length ? `✓ ${p.shared[0]}` : [p.age, p.gender].filter(Boolean).join(' · ')}
             action={label(p)}
+            actionIcon={p.isFriend ? 'checkmark-done' : p.rel === 'pending' ? (p.relRequester === user?.id ? 'time' : 'checkmark') : 'person-add'}
             actionDisabled={p.isFriend || (p.rel === 'pending' && p.relRequester === user?.id)}
             onAction={() => act(p)}
             onPress={() => router.push(`/user/${p.id}`)} />

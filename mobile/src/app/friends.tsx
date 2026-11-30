@@ -122,7 +122,8 @@ export default function Friends() {
               <PersonCard
                 key={p.id} index={i} style={{ width: '48%' }}
                 photo={p.photo} name={p.name} badge={p.place || undefined}
-                action="Message" onAction={() => openChat(p.id)}
+                action="Message" actionIcon="chatbubble"
+                onAction={() => openChat(p.id)}
                 onPress={() => router.push(`/user/${p.id}`)} />
             ))}
           </View>
@@ -139,6 +140,7 @@ export default function Friends() {
                     key={p.id} index={i} style={{ width: '48%' }}
                     photo={p.photo} name={p.name} badge={p.place || undefined}
                     action={sugLabel(p)}
+                    actionIcon={p.isFriend ? 'checkmark-done' : p.rel === 'pending' ? 'time' : 'person-add'}
                     actionDisabled={p.isFriend || p.rel === 'pending'}
                     onAction={() => connect(p)}
                     onPress={() => router.push(`/user/${p.id}`)} />

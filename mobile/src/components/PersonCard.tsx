@@ -1,5 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import Svg, { ClipPath, Defs, Image as SvgImage, Path } from 'react-native-svg';
 import { C, serif } from '../lib/theme';
 import { imgUrl } from '../lib/api';
@@ -47,7 +48,7 @@ export function BlobPhoto({ photo, name, size = 104, index = 0 }: {
         {uri ? (
           <SvgImage
             href={{ uri }} x={0} y={0} width={size} height={size}
-            preserveAspectRatio="xMidYMid slice" clipPath={`url(#${id})`}
+            preserveAspectRatio="xMidYMid meet" clipPath={`url(#${id})`}
           />
         ) : null}
       </Svg>
@@ -62,11 +63,19 @@ export function BlobPhoto({ photo, name, size = 104, index = 0 }: {
   );
 }
 
-export default function PersonCard({ photo, name, sub, badge, action, actionDisabled, onAction, onPress, index = 0, style }: {
+export default function PersonCard({ photo, name, sub, badge, action, actionIcon, actionDisabled, onAction, onPress, index = 0, style }: {
   photo?: string; name: string; sub?: string; badge?: string;
-  action?: string; actionDisabled?: boolean; onAction?: () => void;
+  action?: string; actionIcon?: keyof typeof Ionicons.glyphMap;
+  actionDisabled?: boolean; onAction?: () => void;
   onPress?: () => void; index?: number; style?: ViewStyle;
 }) {
+  const [tip, setTip] = useState(false);
+  const tipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showTip = () => {
+    setTip(true);
+    if (tipTimer.current) clearTimeout(tipTimer.current);
+    tipTimer.current = setTimeout(() => setTip(false), 1400);
+  };
   return (
     <View style={[st.card, index % 2 === 1 && { marginTop: 26 }, style]}>
       <Pressable onPress={onPress} style={st.center}>
@@ -80,12 +89,24 @@ export default function PersonCard({ photo, name, sub, badge, action, actionDisa
         {!!sub && <Text style={st.sub} numberOfLines={1}>{sub}</Text>}
       </Pressable>
       {!!action && (
-        <Pressable
-          style={[st.act, actionDisabled && st.actOff]}
-          disabled={actionDisabled}
-          onPress={onAction}>
-          <Text style={[st.actT, actionDisabled && st.actTOff]}>{action}</Text>
-        </Pressable>
+        <View>
+          {tip && (
+            <View style={st.tip}><Text style={st.tipT}>{action}</Text></View>
+          )}
+          <Pressable
+            style={[st.act, actionDisabled && st.actOff]}
+            disabled={actionDisabled}
+            onPress={onAction}
+            onLongPress={showTip}
+            delayLongPress={350}
+            accessibilityLabel={action}
+            accessibilityHint={action}>
+            <Ionicons
+              name={actionIcon ?? 'ellipsis-horizontal'}
+              size={17}
+              color={actionDisabled ? C.soft : '#fff'} />
+          </Pressable>
+        </View>
       )}
     </View>
   );
@@ -104,10 +125,15 @@ const st = StyleSheet.create({
   sub: { color: C.soft, fontSize: 11, marginTop: 1 },
   act: {
     marginTop: 7, backgroundColor: C.ink, borderRadius: 99,
-    paddingHorizontal: 16, paddingVertical: 6,
+    width: 34, height: 34, alignItems: 'center', justifyContent: 'center',
+    alignSelf: 'center',
     borderWidth: 1, borderColor: C.ink,
   },
   actOff: { backgroundColor: 'transparent', borderColor: '#cbb8ab' },
-  actT: { color: '#fff', fontSize: 12, fontWeight: '700' },
-  actTOff: { color: C.soft },
+  tip: {
+    position: 'absolute', bottom: 40, alignSelf: 'center', zIndex: 10,
+    backgroundColor: '#1e1b18', borderRadius: 8,
+    paddingHorizontal: 9, paddingVertical: 4,
+  },
+  tipT: { color: '#f5ead9', fontSize: 11, fontWeight: '700' },
 });

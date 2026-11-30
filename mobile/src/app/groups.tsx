@@ -67,6 +67,7 @@ export default function Groups() {
             badge={`${g.members} member${g.members === 1 ? '' : 's'}`}
             sub={[g.category, g.place].filter(Boolean).join(' · ')}
             action={g.myStatus === 'active' ? 'Joined ✓' : g.myStatus === 'pending' ? 'Pending' : g.joinPolicy === 'approval' ? 'Request to join' : 'Join group'}
+            actionIcon={g.myStatus === 'active' ? 'checkmark-done' : g.myStatus === 'pending' ? 'time' : g.joinPolicy === 'approval' ? 'mail' : 'enter'}
             actionDisabled={g.myStatus === 'active' || g.myStatus === 'pending'}
             onAction={() => router.push(`/group/${g.id}`)}
             onPress={() => router.push(`/group/${g.id}`)} />
