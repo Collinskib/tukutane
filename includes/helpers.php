@@ -288,6 +288,26 @@ function serve_view_once(int $mid, int $uid): never {
     exit;
 }
 
+// Event-chat variant of serve_view_once: every participant may open the media
+// once for themselves — consumption is tracked per member in
+// event_message_views rather than a single consumed_at on the row.
+function serve_event_view_once(int $mid, int $uid): never {
+    $m = $mid ? event_message_media($mid, $uid) : null;
+    if (!$m) { http_response_code(404); exit('gone'); }
+    if ((int) $m['sender_id'] === $uid || event_view_once_seen($mid, $uid)) { http_response_code(410); exit('gone'); }
+    $path = private_upload_dir() . '/' . basename((string) $m['attachment']);
+    if (!is_file($path)) { http_response_code(410); exit('gone'); }
+    db()->prepare('INSERT IGNORE INTO event_message_views (mid, user_id) VALUES (:m, :u)')
+        ->execute([':m' => $mid, ':u' => $uid]);
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($path) ?: 'application/octet-stream';
+    header('Content-Type: ' . $mime);
+    header('Content-Length: ' . filesize($path));
+    header('Cache-Control: no-store');
+    header('Content-Disposition: inline; filename="' . basename($path) . '"');
+    readfile($path);
+    exit;
+}
+
 // Presence: stamp last_seen_at, throttled to one write per ~45s per user.
 function touch_presence(int $uid): void {
     try {

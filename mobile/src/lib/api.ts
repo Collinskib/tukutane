@@ -110,10 +110,11 @@ export async function apiUpload(
 }
 
 // Fetch a view-once attachment (api media route) to a local cache file.
-// The server marks it consumed on first authorized fetch.
-export async function fetchViewOnce(messageId: number): Promise<string> {
+// The server marks it consumed on first authorized fetch — per member for
+// event group chats (e=1), once for the recipient in 1:1 threads.
+export async function fetchViewOnce(messageId: number, eventChat = false): Promise<string> {
   const token = await getToken();
-  const res = await fetch(`${BASE}/api/app.php?r=media&m=${messageId}`, {
+  const res = await fetch(`${BASE}/api/app.php?r=media&m=${messageId}${eventChat ? '&e=1' : ''}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
   if (!res.ok) throw new ApiError(res.status === 410 ? 'Already viewed' : 'Could not open', res.status);

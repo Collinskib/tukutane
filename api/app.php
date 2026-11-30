@@ -330,13 +330,21 @@ case 'event-chat': {
             jout(['ok' => true, 'hidden' => event_hide_messages($gid, $uid, $ids)]);
         }
         $body = trim((string) pin('body'));
-        if ($body === '') jerr('Say something first.');
+        $viewOnce = !empty(pin('view_once')) ? 1 : 0;
+        // Multipart media (audio/video/large) or legacy base64 attach — same as DMs.
+        if (!empty($_FILES['attach'])) $att = upload_attachment('attach', $viewOnce === 1);
+        else $att = api_store_attachment((string) pin('att_b64'), (string) pin('att_name'), $viewOnce === 1);
+        if (is_string($att) && str_starts_with($att, '!')) jerr(substr($att, 1), 422);
+        if ($body === '' && !$att) jerr('Say something or attach a file.');
+        if (!$att) $viewOnce = 0; // view-once only applies to media
+        $tStart = pin('trim_start') !== '' ? (float) pin('trim_start') : null;
+        $tEnd   = pin('trim_end') !== '' ? (float) pin('trim_end') : null;
         $replyTo = (int) pin('reply_to');
         if ($replyTo && !event_message_in_gathering($replyTo, $gid)) $replyTo = null;
-        $mid = event_chat_send($gid, $uid, $body, $replyTo);
-        $m = event_message_get($mid);
+        $mid = event_chat_send($gid, $uid, $body, $replyTo, is_array($att) ? $att : null, $viewOnce, $tStart, $tEnd);
+        $m = event_message_get($mid, $uid);
         foreach (event_chat_audience($gid, $uid) as $rid) {
-            notify($rid, 'event_chat', $u['name'] . ' in "' . $ev['title'] . '": ' . mb_substr($body, 0, 60), 'event.php?id=' . $gid);
+            notify($rid, 'event_chat', $u['name'] . ' in "' . $ev['title'] . '": ' . message_preview($body, is_array($att) ? $att : null), 'event.php?id=' . $gid);
         }
         jout(['ok' => true, 'message' => msg_out($m, $uid) + ['host' => (int) $ev['creator_id'] === $uid]]);
     }
@@ -758,7 +766,8 @@ case 'media': {
     // View-once media gate (Bearer auth). Streams bytes, not JSON —
     // serve_view_once sends its own headers and exits.
     $u = api_need();
-    serve_view_once((int) pin('m'), (int) $u['id']);
+    if (pin('e')) serve_event_view_once((int) pin('m'), (int) $u['id']);
+    else serve_view_once((int) pin('m'), (int) $u['id']);
 }
 
 case 'auth/logout': {

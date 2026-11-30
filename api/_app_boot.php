@@ -203,7 +203,7 @@ function msg_out(array $m, int $me): array {
         'att' => $m['attachment'] ?? null, 'attName' => $m['attachment_name'] ?? null,
         'attKind' => $m['attachment_kind'] ?? null,
         'viewOnce' => (bool) ($m['view_once'] ?? 0),
-        'opened' => !empty($m['consumed_at']),
+        'opened' => !empty($m['consumed_at']) || !empty($m['vo_viewed'] ?? null),
         'pinned' => (bool) ($m['pinned'] ?? 0),
         'read' => !empty($m['read_at']),
         'edited' => !empty($m['edited_at']),

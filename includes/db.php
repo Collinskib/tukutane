@@ -1244,30 +1244,34 @@ function can_event_chat(array $ev, int $uid): bool {
 function event_messages(int $gid, int $after = 0, int $limit = 60, int $me = 0): array {
     $sql = 'SELECT m.*, u.name AS sender_name, u.photo AS sender_photo,
                    rm.sender_id AS r_sender, rm.body AS r_body, rm.deleted_at AS r_deleted,
-                   ru.name AS r_name
+                   rm.attachment_kind AS r_kind, ru.name AS r_name' .
+           ($me ? ', vo.viewed_at AS vo_viewed' : '') . '
             FROM event_messages m JOIN users u ON u.id = m.sender_id
             LEFT JOIN event_messages rm ON rm.id = m.reply_to
-            LEFT JOIN users ru ON ru.id = rm.sender_id
+            LEFT JOIN users ru ON ru.id = rm.sender_id' .
+            ($me ? ' LEFT JOIN event_message_views vo ON vo.mid = m.id AND vo.user_id = :vo_me' : '') . '
             WHERE m.gathering_id = :g AND m.id > :a';
     if ($me) $sql .= ' AND NOT FIND_IN_SET(:me, IFNULL(m.hidden_for, ""))';
     $sql .= ' ORDER BY m.id LIMIT ' . (int) $limit;
     $stmt = db()->prepare($sql);
     $args = [':g' => $gid, ':a' => $after];
-    if ($me) $args[':me'] = $me;
+    if ($me) { $args[':me'] = $me; $args[':vo_me'] = $me; }
     $stmt->execute($args);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
-function event_message_get(int $mid): ?array {
+function event_message_get(int $mid, int $me = 0): ?array {
     $stmt = db()->prepare('SELECT m.*, u.name AS sender_name, u.photo AS sender_photo,
                                   rm.sender_id AS r_sender, rm.body AS r_body,
-                                  rm.deleted_at AS r_deleted, ru.name AS r_name
+                                  rm.deleted_at AS r_deleted, rm.attachment_kind AS r_kind,
+                                  ru.name AS r_name, vo.viewed_at AS vo_viewed
                            FROM event_messages m
                            JOIN users u ON u.id = m.sender_id
                            LEFT JOIN event_messages rm ON rm.id = m.reply_to
                            LEFT JOIN users ru ON ru.id = rm.sender_id
+                           LEFT JOIN event_message_views vo ON vo.mid = m.id AND vo.user_id = :vo_me
                            WHERE m.id = :i');
-    $stmt->execute([':i' => $mid]);
+    $stmt->execute([':i' => $mid, ':vo_me' => $me]);
     $m = $stmt->fetch(PDO::FETCH_ASSOC);
     return $m ?: null;
 }
@@ -1281,10 +1285,36 @@ function event_pinned(int $gid): ?array {
     return $m ?: null;
 }
 
-function event_chat_send(int $gid, int $uid, string $body, ?int $replyTo = null): int {
-    db()->prepare('INSERT INTO event_messages (gathering_id, sender_id, body, reply_to) VALUES (:g, :u, :b, :r)')
-        ->execute([':g' => $gid, ':u' => $uid, ':b' => mb_substr($body, 0, 1000), ':r' => $replyTo]);
+function event_chat_send(int $gid, int $uid, string $body, ?int $replyTo = null, ?array $att = null,
+                         int $viewOnce = 0, ?float $trimStart = null, ?float $trimEnd = null): int {
+    // trim only applies to video attachments
+    if (($att[2] ?? '') !== 'video') { $trimStart = $trimEnd = null; }
+    db()->prepare('INSERT INTO event_messages (gathering_id, sender_id, body, attachment, attachment_name,
+                       attachment_kind, view_once, trim_start, trim_end, reply_to)
+                   VALUES (:g, :u, :b, :a, :an, :ak, :vo, :ts, :te, :r)')
+        ->execute([':g' => $gid, ':u' => $uid, ':b' => mb_substr($body, 0, 1000),
+                   ':a' => $att[0] ?? null, ':an' => $att[1] ?? null, ':ak' => $att[2] ?? null,
+                   ':vo' => $viewOnce ? 1 : 0, ':ts' => $trimStart, ':te' => $trimEnd, ':r' => $replyTo]);
     return (int) db()->lastInsertId();
+}
+
+// View-once media gate for event chats: any participant (never the sender)
+// may stream the private file once each — per-member consumption lives in
+// event_message_views, unlike 1:1 where the row's consumed_at suffices.
+function event_message_media(int $mid, int $me): ?array {
+    $stmt = db()->prepare('SELECT * FROM event_messages WHERE id = :i');
+    $stmt->execute([':i' => $mid]);
+    $m = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$m || !$m['attachment'] || !$m['view_once']) return null;
+    $ev = find_gathering((int) $m['gathering_id']);
+    if (!$ev || !can_event_chat($ev, $me)) return null;
+    return $m;
+}
+
+function event_view_once_seen(int $mid, int $me): bool {
+    $stmt = db()->prepare('SELECT 1 FROM event_message_views WHERE mid = :m AND user_id = :u');
+    $stmt->execute([':m' => $mid, ':u' => $me]);
+    return (bool) $stmt->fetch();
 }
 
 function event_message_in_gathering(int $mid, int $gid): bool {
