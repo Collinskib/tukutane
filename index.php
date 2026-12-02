@@ -16,7 +16,8 @@ $scope    = in_array($_GET['scope'] ?? '', ['foryou', 'near', 'all'], true) ? $_
 $interest = $_GET['interest'] ?? 'All interests';
 if ($interest !== 'All interests' && !isset(categories()[$interest])) $interest = 'All interests';
 $county = in_array($_GET['county'] ?? '', counties(), true) ? $_GET['county'] : '';
-$area  = in_array($_GET['area'] ?? '', areas(), true) ? $_GET['area'] : '';
+$areaIn = $_GET['area'] ?? '';
+$area   = is_string($areaIn) && ($county === '' ? in_array($areaIn, areas(), true) : area_valid($county, $areaIn)) ? $areaIn : '';
 $query = trim($_GET['q'] ?? '');
 $when  = in_array($_GET['when'] ?? '', ['today', 'tomorrow', 'weekend'], true) ? $_GET['when'] : '';
 $cost  = in_array($_GET['cost'] ?? '', ['free', 'paid'], true) ? $_GET['cost'] : '';
@@ -144,11 +145,17 @@ site_header('discover');
   <?php endif; ?>
 
   <div class="grid" id="cards">
-    <?php if (!$events): ?>
+    <?php if (!$events):
+      $place = $area && $county ? "$area, $county" : ($county ?: $area);
+      $createHref = 'create.php' . ($place
+          ? '?' . http_build_query(array_filter(['county' => $county, 'area' => $area]))
+          : ''); ?>
       <div class="empty rv in" style="grid-column:1/-1">
         <span class="big">🫂</span>
-        <p>No events match these filters<?= $view === 'mine' ? ' — join or create one!' : '' ?>.</p>
-        <a class="primary btn" href="create.php">+ Create a plan</a>
+        <p><?= $place
+            ? 'No events in ' . e($place) . ' yet — be the first to post one.'
+            : 'No events match these filters' . ($view === 'mine' ? ' — join or create one!' : '') . '.' ?></p>
+        <a class="primary btn" href="<?= e($createHref) ?>"><?= $place ? '+ Create a plan here' : '+ Create a plan' ?></a>
       </div>
     <?php endif; ?>
     <?php foreach ($events as $i => $event):

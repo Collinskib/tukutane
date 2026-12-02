@@ -220,6 +220,24 @@
     });
   });
 
+  // Chromium/Linux quirk: native <select> popups open on mousedown and
+  // dismiss on mouseup, so a plain click flashes the list shut. Where
+  // showPicker() exists, suppress press-to-open and reopen on click;
+  // other browsers keep the native press-to-open behavior.
+  document.addEventListener('mousedown', function (ev) {
+    var t = ev.target;
+    if (t && t.tagName === 'SELECT' && !t.multiple && t.size <= 1
+        && typeof t.showPicker === 'function') ev.preventDefault();
+  });
+  document.addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (t && t.tagName === 'SELECT' && !t.multiple && t.size <= 1
+        && typeof t.showPicker === 'function') {
+      t.focus({ preventScroll: true });
+      try { t.showPicker(); } catch (err) {}
+    }
+  });
+
   // Password visibility toggles
   document.querySelectorAll('.pw-wrap .peek').forEach(function (b) {
     b.addEventListener('click', function () {

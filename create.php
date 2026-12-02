@@ -1,13 +1,18 @@
 <?php
 require_once __DIR__ . '/includes/bootstrap.php';
 require_once __DIR__ . '/includes/layout.php';
-require_login('create.php');
+$backQs = array_intersect_key($_GET, array_flip(['venue', 'county', 'area']));
+require_login('create.php' . ($backQs ? '?' . http_build_query($backQs) : ''));
 
 // "Plan something here" from a business page — prefill venue + its location.
 $pref = null;
 if (isset($_GET['venue'])) {
     $pref = venue_get((int) $_GET['venue']) ?: null;
 }
+// Feed empty state links here with the picked location so a plan can
+// start exactly where the gap is.
+$preCounty = in_array($_GET['county'] ?? '', counties(), true) ? $_GET['county'] : '';
+$preArea   = $preCounty !== '' && is_string($_GET['area'] ?? null) && area_valid($preCounty, $_GET['area']) ? $_GET['area'] : '';
 
 $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -105,7 +110,7 @@ site_header();
           <?php endforeach; ?>
         </select></div>
       <div class="field"><label>Where</label>
-        <?php location_picker($_POST['county'] ?? ($pref['county'] ?? ''), $_POST['area'] ?? ($pref['area'] ?? ''), $_POST['estate'] ?? ($pref['estate'] ?? '')); ?></div>
+        <?php location_picker($_POST['county'] ?? ($pref['county'] ?? $preCounty), $_POST['area'] ?? ($pref['area'] ?? $preArea), $_POST['estate'] ?? ($pref['estate'] ?? '')); ?></div>
     </div>
 
     <div class="field"><label for="venue">Venue</label>
