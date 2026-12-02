@@ -56,7 +56,7 @@ site_header('discover');
 ?>
 <main>
 <?php endif; ?>
-<?php if (!$partial): ?><div id="filterzone"><?php endif; ?>
+<?php if (!$partial): ?>
   <div class="sechead">
     <h1 id="heading"><?= $view === 'mine' ? 'My plans'
         : ['foryou' => 'Events for you', 'near' => 'Events near you', 'all' => 'All events'][$scope] ?><i class="ul"></i></h1>
@@ -74,7 +74,7 @@ site_header('discover');
   </nav>
   <?php endif; ?>
   <?php $activeFCount = ($county?1:0)+($area?1:0)+($interest!=='All interests'?1:0)+($when?1:0)+($cost?1:0)+($sort==='popular'?1:0); ?>
-  <form method="get" action="index.php" id="filter-form" x-data="{open: <?= $activeFCount ? 'true' : 'false' ?>}">
+  <form method="get" action="index.php" id="filter-form" x-data="{open: <?= $activeFCount ? 'true' : 'false' ?>, fdot: <?= $activeFCount ?>}">
     <?php if ($view === 'mine'): ?><input type="hidden" name="view" value="mine"><?php endif; ?>
     <?php if ($view === 'discover' && $scope !== 'foryou'): ?><input type="hidden" name="scope" value="<?= e($scope) ?>"><?php endif; ?>
     <?php if ($interest !== 'All interests'): ?><input type="hidden" name="interest" value="<?= e($interest) ?>"><?php endif; ?>
@@ -95,7 +95,7 @@ site_header('discover');
           <line x1="4" y1="17" x2="20" y2="17"/><circle cx="6" cy="17" r="2.4" fill="currentColor" stroke="none"/>
         </svg>
         <span x-text="open ? 'Hide' : 'Filters'">Filters</span>
-        <?php if ($activeFCount): ?><span class="fdot" x-show="!open"><?= $activeFCount ?></span><?php endif; ?>
+        <span class="fdot" x-show="!open && fdot > 0" x-text="fdot" x-cloak><?= $activeFCount ?></span>
       </button>
     </div>
     <div class="filterpanel" id="filterpanel" x-show="open" x-transition.opacity.scale.95.origin.top <?= $activeFCount ? '' : 'x-cloak' ?>>
@@ -121,6 +121,8 @@ site_header('discover');
       </div>
     </div>
   </form>
+  <div id="feedzone">
+<?php endif; ?>
 
   <?php if ($scopeNote): ?><p class="scopenote"><?= e($scopeNote) ?></p><?php endif; ?>
 
@@ -207,7 +209,49 @@ site_header('discover');
 </main>
 <script>
 let _t, _st, _seq = 0;
-const _zone = document.getElementById('filterzone');
+const _zone = document.getElementById('feedzone');
+
+// The filter form lives outside #feedzone so its selects never get destroyed
+// mid-interaction. Mirror the refreshed query state back onto the static form:
+// hidden inputs carry interest/when/cost/sort forward, chip states stay honest,
+// and the fdot badge tracks the active-filter count.
+const _HID = {interest: 'All interests', when: '', cost: '', sort: 'soon'};
+function syncControls(params) {
+  const form = document.getElementById('filter-form');
+  if (!form) return;
+  const eff = {
+    interest: params.get('interest') || 'All interests',
+    when: params.get('when') || '',
+    cost: params.get('cost') || '',
+    sort: params.get('sort') || 'soon',
+  };
+  form.querySelectorAll('button[name="interest"]').forEach(b =>
+    b.classList.toggle('active', b.value === eff.interest));
+  ['when', 'cost'].forEach(k =>
+    form.querySelectorAll('button[name="' + k + '"]').forEach(b =>
+      b.classList.toggle('on', b.value === eff[k])));
+  const sb = form.querySelector('button[name="sort"]');
+  if (sb) {
+    sb.classList.toggle('on', eff.sort === 'popular');
+    sb.value = eff.sort === 'popular' ? 'soon' : 'popular';
+  }
+  ['interest', 'when', 'cost', 'sort'].forEach(k => {
+    const v = params.get(k) || '', def = _HID[k];
+    let inp = form.querySelector('input[type="hidden"][name="' + k + '"]');
+    if (v && v !== def) {
+      if (!inp) {
+        inp = document.createElement('input');
+        inp.type = 'hidden'; inp.name = k;
+        form.appendChild(inp);
+      }
+      inp.value = v;
+    } else if (inp) inp.remove();
+  });
+  const n = (params.get('county') ? 1 : 0) + (params.get('area') ? 1 : 0)
+    + (eff.interest !== 'All interests' ? 1 : 0) + (eff.when ? 1 : 0)
+    + (eff.cost ? 1 : 0) + (eff.sort === 'popular' ? 1 : 0);
+  if (window.Alpine && Alpine.$data) Alpine.$data(form).fdot = n;
+}
 
 function bindSearch() {
   const _s = document.getElementById('search'), _sg = document.getElementById('suggest');
@@ -234,10 +278,11 @@ function bindSearch() {
 }
 bindSearch();
 
-// Swap the filter+feed zone in place — no full page reload.
+// Swap just the feed zone in place — the filter form stays put so its
+// selects are never destroyed mid-interaction. No full page reload.
 async function refreshFeed(extra) {
   const form = document.getElementById('filter-form');
-  if (!form) return;
+  if (!form || !_zone) return;
   const params = new URLSearchParams(new FormData(form));
   if (extra) for (const k in extra) params.set(k, extra[k]);
   params.set('partial', '1');
@@ -252,7 +297,7 @@ async function refreshFeed(extra) {
     const qs = params.toString();
     history.replaceState(null, '', 'index.php' + (qs ? '?' + qs : ''));
     _zone.querySelectorAll('.rv').forEach(el => el.classList.add('in'));
-    _zone.querySelectorAll('.loccounty').forEach(s => { if (s.value && window.LOC_FILL) LOC_FILL(s); });
+    syncControls(params);
     bindSearch();
   } catch {} finally { _zone.style.opacity = ''; }
 }
@@ -280,7 +325,6 @@ document.addEventListener('click', e => {
       _zone.innerHTML = html;
       history.replaceState(null, '', a.href);
       _zone.querySelectorAll('.rv').forEach(el => el.classList.add('in'));
-      _zone.querySelectorAll('.loccounty').forEach(s => { if (s.value && window.LOC_FILL) LOC_FILL(s); });
       bindSearch();
       _zone.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }).catch(() => location.href = a.href);
