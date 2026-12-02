@@ -38,7 +38,7 @@
       [
         "react-native-nitro-google-signin",
         {
-          "iosUrlScheme": "com.googleusercontent.apps.101117355999-qdhmag4bi9na6vfqr7ko3rjrcpn5i0ph"
+          "iosUrlScheme": "com.googleusercontent.apps.232785542988-f5g5oobjn0urtqvp1slot3kt35ikv6e4"
         }
       ],
       [
@@ -55,9 +55,9 @@
     ],
     "scheme": "nipange",
     "extra": {
-      "googleWebClientId": "101117355999-s0ftf8kh122732didonknm2mscmpem0j.apps.googleusercontent.com",
-      "googleAndroidClientId": "101117355999-u87iq0f6nbnenintcqfgvt49m3446ltk.apps.googleusercontent.com",
-      "googleIosClientId": "101117355999-qdhmag4bi9na6vfqr7ko3rjrcpn5i0ph.apps.googleusercontent.com",
+      "googleWebClientId": "232785542988-fkul079p9b66ruai98vj1bd2jfhao0tm.apps.googleusercontent.com",
+      "googleAndroidClientId": "232785542988-ep5oq1et6s4jh1u5mqould7j7rhaslm6.apps.googleusercontent.com",
+      "googleIosClientId": "232785542988-f5g5oobjn0urtqvp1slot3kt35ikv6e4.apps.googleusercontent.com",
       "router": {
         "asyncRoutes": {
           "web": true

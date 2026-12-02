@@ -1,37 +1,37 @@
 {
   "project_info": {
-    "project_number": "101117355999",
-    "project_id": "nipange-515310",
-    "storage_bucket": "nipange-515310.firebasestorage.app"
+    "project_number": "232785542988",
+    "project_id": "nipange-516511",
+    "storage_bucket": "nipange-516511.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:101117355999:android:d85db7ae7f179d7744c66a",
+        "mobilesdk_app_id": "1:232785542988:android:17f909262b25a086ae59e9",
         "android_client_info": {
           "package_name": "ke.co.nipange"
         }
       },
       "oauth_client": [
         {
-          "client_id": "101117355999-s0ftf8kh122732didonknm2mscmpem0j.apps.googleusercontent.com",
+          "client_id": "232785542988-fkul079p9b66ruai98vj1bd2jfhao0tm.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyD5AHt3NAclOMSNVjnUToQxZjMMkK79HeA"
+          "current_key": "AIzaSyAozN9CnycCu9s3bTKMkN59Hp7Akrk3PA8"
         }
       ],
       "services": {
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "101117355999-s0ftf8kh122732didonknm2mscmpem0j.apps.googleusercontent.com",
+              "client_id": "232785542988-fkul079p9b66ruai98vj1bd2jfhao0tm.apps.googleusercontent.com",
               "client_type": 3
             },
             {
-              "client_id": "101117355999-qdhmag4bi9na6vfqr7ko3rjrcpn5i0ph.apps.googleusercontent.com",
+              "client_id": "232785542988-f5g5oobjn0urtqvp1slot3kt35ikv6e4.apps.googleusercontent.com",
               "client_type": 2,
               "ios_info": {
                 "bundle_id": "ke.co.nipange"
