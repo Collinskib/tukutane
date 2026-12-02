@@ -15,20 +15,15 @@ page_head('Business');
 site_header('venues');
 ?>
 <main>
-  <nav class="homepills" aria-label="Explore">
-    <a href="/people.php">🧑‍🤝‍🧑 People</a>
-    <a href="/create.php">📅 Create Event</a>
-    <a class="on" href="/venues.php">🏪 Business</a>
-  </nav>
-  <div class="ph rv in">
-    <h1>Business</h1>
-    <p>Shops, cafés and spots around Kenya — message the owners, or create your own business page.</p>
+  <div class="sechead">
+    <h1>Business<i class="ul"></i></h1>
+    <a class="btn-accent" href="venue-edit.php">+ Add your business</a>
   </div>
+  <p class="secdesc">Shops, cafés and spots around Kenya — message the owners, or create your own business page.</p>
   <form class="toolbar" method="get" action="venues.php">
     <input name="q" value="<?= e($f['q']) ?>" placeholder="Search businesses…" maxlength="60">
     <span onchange="this.form.submit()"><?php location_picker($f['county'], $f['area'], '', 'filter'); ?></span>
     <button class="btn-mini" type="submit">Search</button>
-    <a class="btn-mini solid" href="venue-edit.php">+ Add your business</a>
   </form>
 
   <div class="grid2" style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr));margin-top:16px">

@@ -51,28 +51,17 @@ $hasMore = count($events) === 12;
 
 $partial = !empty($_GET['partial']);
 if (!$partial):
-page_head($view === 'mine' ? 'My plans' : 'Discover events',
-          '<link rel="preload" as="image" href="/assets/hero.webp" fetchpriority="high">');
+page_head($view === 'mine' ? 'My plans' : 'Discover events');
 site_header('discover');
 ?>
 <main>
-  <nav class="homepills" aria-label="Explore">
-    <a href="/people.php">🧑‍🤝‍🧑 People</a>
-    <a class="on" href="/create.php">📅 Create Event</a>
-    <a href="/venues.php">🏪 Business</a>
-    <a href="/groups.php">👥 Groups</a>
-    <a href="<?= user() ? '/plans.php' : '/auth.php' ?>"><?= user() ? '🗓️ My plans' : '👤 Join' ?></a>
-  </nav>
-  <section class="hero">
-    <div>
-      <small>Across Kenya</small>
-      <h1>Find your people.</h1>
-      <p>Find a game to watch, a place to dance, or a group to spend your Saturday with.</p>
-    </div>
-    <div class="scene" role="img" aria-label="Friends at a Nairobi café"></div>
-  </section>
 <?php endif; ?>
 <?php if (!$partial): ?><div id="filterzone"><?php endif; ?>
+  <div class="sechead">
+    <h1 id="heading"><?= $view === 'mine' ? 'My plans'
+        : ['foryou' => 'Events for you', 'near' => 'Events near you', 'all' => 'All events'][$scope] ?><i class="ul"></i></h1>
+    <a class="btn-accent" href="<?= user() ? 'create.php' : 'auth.php?next=' . urlencode('create.php') ?>">+ Create event</a>
+  </div>
   <?php if ($view === 'discover'): ?>
   <nav class="chips scoperow" aria-label="Feed">
     <?php foreach ([
@@ -93,8 +82,6 @@ site_header('discover');
     <?php if ($cost): ?><input type="hidden" name="cost" value="<?= e($cost) ?>"><?php endif; ?>
     <?php if ($sort === 'popular'): ?><input type="hidden" name="sort" value="popular"><?php endif; ?>
     <div class="toolbar">
-      <h2 id="heading"><?= $view === 'mine' ? 'My plans'
-          : ['foryou' => 'Events for you', 'near' => 'Events near you', 'all' => 'All events'][$scope] ?></h2>
       <span class="search-wrap">
       <input id="search" name="q" type="search" aria-label="Search events"
              placeholder="Search events" value="<?= e($query) ?>" autocomplete="off">
@@ -168,21 +155,24 @@ site_header('discover');
       $mine   = (bool) $event['mine']; ?>
     <article class="card rv" style="--d:<?= min($i * 45, 400) ?>ms">
       <?php if (!empty($event['cover'])): ?>
-      <div class="ribbon cover"><img src="<?= img_url($event['cover'], 800) ?>" alt="" loading="lazy" decoding="async"></div>
+      <a class="ribbon cover" href="event.php?id=<?= (int) $event['id'] ?>">
+        <img src="<?= img_url($event['cover'], 800) ?>" alt="" loading="lazy" decoding="async">
+        <span class="ov-chip"><?= $emoji ?> <?= e($event['category']) ?></span>
+        <span class="ov-price <?= $event['cost'] ? 'paid' : '' ?>"><?= e(price((int) $event['cost'])) ?></span>
+      </a>
       <?php else: ?>
-      <div class="ribbon" style="background:<?= e($ribbon) ?>">
-        <span><?= e($event['category']) ?></span><span><?= $emoji ?></span>
-      </div>
+      <a class="ribbon nocov" href="event.php?id=<?= (int) $event['id'] ?>" style="background:<?= e($ribbon) ?>">
+        <span><?= e($event['category']) ?></span><span class="emo"><?= $emoji ?></span>
+        <span class="ov-price <?= $event['cost'] ? 'paid' : '' ?>"><?= e(price((int) $event['cost'])) ?></span>
+      </a>
       <?php endif; ?>
       <div class="body">
         <h3><a href="event.php?id=<?= (int) $event['id'] ?>" style="color:inherit;text-decoration:none"><?= e($event['title']) ?></a><?= !empty($event['series_id']) ? ' <span title="Repeats — next date shown">🔁 ' . e(ucfirst($event['series_freq'] ?? 'series')) . '</span>' : '' ?></h3>
-        <p><?= e(when($event['event_at'])) ?></p>
-        <p><?= e(place_label($event)) ?> · <?= e(price((int) $event['cost'])) ?></p>
-        <p><?= $mine
+        <p class="mrow"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5"/></svg><?= e(when($event['event_at'])) ?> · <?= e(place_label($event)) ?></p>
+        <p class="mrow"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z"/></svg><?= $mine
             ? '<span class="status-pill going">Hosted by you</span>'
             : e(going_count($event) . ' going' . ($event['sample'] ? ' · Sample' : '')) ?></p>
         <div class="actions">
-          <a class="btn" href="event.php?id=<?= (int) $event['id'] ?>">View details</a>
           <?php if (!$mine): ?>
             <?php if (user()): ?>
             <form method="post" action="rsvp.php">
@@ -190,12 +180,15 @@ site_header('discover');
               <input type="hidden" name="id" value="<?= (int) $event['id'] ?>">
               <input type="hidden" name="back" value="<?= e(keep()) ?>">
               <input type="hidden" name="action" value="<?= $joined ? 'cancel' : 'join' ?>">
-              <button class="primary" type="submit"><?= $joined ? 'Cancel RSVP' : 'Join' ?></button>
+              <button class="<?= $joined ? 'btn-going' : 'btn-accent' ?>" type="submit" <?= $joined ? 'title="Cancel RSVP"' : '' ?>><?= $joined ? '✓ Going' : 'Join →' ?></button>
             </form>
             <?php else: ?>
-            <a class="primary btn" href="auth.php?next=<?= urlencode('event.php?id=' . $event['id']) ?>">Join</a>
+            <a class="btn-accent" href="auth.php?next=<?= urlencode('event.php?id=' . $event['id']) ?>">Join →</a>
             <?php endif; ?>
+          <?php else: ?>
+            <a class="btn-ghost" href="edit.php?id=<?= (int) $event['id'] ?>">Edit</a>
           <?php endif; ?>
+          <a class="btn-ghost" href="event.php?id=<?= (int) $event['id'] ?>">Details</a>
         </div>
       </div>
     </article>

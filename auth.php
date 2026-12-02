@@ -41,17 +41,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 page_head($mode === 'register' ? 'Join Nipange' : 'Log in');
-site_header();
 ?>
 <main class="auth-stage">
-  <div class="auth-bg" aria-hidden="true">
-    <img src="/assets/landing/crew.jpg" alt="" decoding="async">
-    <img src="/assets/landing/students.jpg" alt="" decoding="async">
-    <img src="/assets/landing/spots.jpg" alt="" decoding="async">
-    <img src="/assets/landing/festival.jpg" alt="" decoding="async">
-    <img src="/assets/landing/stage.jpg" alt="" decoding="async">
-  </div>
-  <div class="auth-veil" aria-hidden="true"></div>
+  <a class="auth-brand" href="/index.php"><img src="/assets/icons/logo.png" alt=""><span>Nipange<i>.</i></span></a>
 <div class="form rv in">
   <div class="tabs" style="border:0;margin:0 0 14px">
     <a href="?<?= $mode === 'login' ? '' : 'mode=login&' ?>next=<?= urlencode($next) ?>" class="<?= $mode === 'login' ? 'active' : '' ?>">Log in</a>
@@ -128,4 +120,4 @@ site_header();
 </div>
   <p class="auth-tag">Discover. Connect. Experience more.</p>
 </main>
-<?php bottom_nav(); site_footer(); ?>
+<?php site_footer(); ?>

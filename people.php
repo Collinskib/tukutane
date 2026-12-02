@@ -41,11 +41,9 @@ page_head('People nearby');
 site_header('people');
 ?>
 <main>
-  <nav class="homepills" aria-label="Explore">
-    <a class="on" href="/people.php">🧑‍🤝‍🧑 People</a>
-    <a href="/create.php">📅 Create Event</a>
-    <a href="/venues.php">🏪 Business</a>
-  </nav>
+  <div class="sechead">
+    <h1>People<i class="ul"></i></h1>
+  </div>
 
   <div class="segtabs" role="tablist" style="margin:0 0 16px">
     <a href="people.php?tab=friends" role="tab" aria-selected="<?= $tab === 'friends' ? 'true' : 'false' ?>" class="<?= $tab === 'friends' ? 'active' : '' ?>">Friends</a>
@@ -107,7 +105,6 @@ site_header('people');
   <?php endif; ?>
 
   <?php else: ?>
-  <h2>People nearby</h2>
   <form method="get" class="toolbar" style="justify-content:flex-start;gap:10px">
     <input name="q" type="search" placeholder="Search people" value="<?= e($f['q']) ?>" style="border:1px solid var(--line);border-radius:var(--r-input);padding:10px 13px">
     <span onchange="this.form.submit()"><?php location_picker($f['county'], $f['area'], '', 'filter'); ?></span>
