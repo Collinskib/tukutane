@@ -51,14 +51,18 @@ $dashboard = !$partial && $view === 'discover' && $scope === 'foryou'
 
 $planCounts = ['joined' => 0, 'saved' => 0, 'hosted' => 0];
 $eventDayMap = [];
-foreach ($events as $ev) {
-    if (!empty($ev['event_at'])) $eventDayMap[substr((string) $ev['event_at'], 0, 10)] = true;
-}
 if ($dashboard && $me) {
-    $uid = user_id();
-    $planCounts['joined'] = count(gatherings(['view' => 'mine', 'per' => 60]));
+    $myPlans = gatherings(['view' => 'mine', 'per' => 60]);
+    foreach ($myPlans as $ev) {
+        if (!empty($ev['event_at'])) $eventDayMap[substr((string) $ev['event_at'], 0, 10)] = true;
+    }
+    $planCounts['joined'] = count($myPlans);
     $planCounts['saved']  = count(gatherings(['view' => 'saved', 'per' => 60]));
     $planCounts['hosted'] = count(gatherings(['view' => 'hosted', 'per' => 60]));
+} elseif ($dashboard) {
+    foreach ($events as $ev) {
+        if (!empty($ev['event_at'])) $eventDayMap[substr((string) $ev['event_at'], 0, 10)] = true;
+    }
 }
 
 if (!$partial):
@@ -303,7 +307,7 @@ site_header('discover');
       <?php endif; ?>
 
       <div class="uni-week">
-        <div class="uni-week-lbl">Your week at a glance</div>
+        <div class="uni-week-lbl"><?= $me ? 'Your week at a glance' : 'Upcoming this week' ?></div>
         <div class="uni-week-grid">
           <?php $now = new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi'));
           for ($d = 0; $d < 7; $d++):
