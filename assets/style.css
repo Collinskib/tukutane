@@ -395,7 +395,7 @@ header.site.scrolled{box-shadow:0 6px 20px rgba(0,26,23,.35)}
   box-shadow:0 4px 14px rgba(0,30,26,.2);
   transition:border-color var(--dur-fast),box-shadow var(--dur-ui) var(--ease-out);
 }
-.search-wrap input::placeholder{color:var(--ink-soft)}
+.search-wrap input::placeholder{color:#4a605d}
 .search-wrap input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(245,184,0,.28)}
 .suggest{position:absolute;top:calc(100% + 6px);left:0;right:0;min-width:240px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-lg);overflow:hidden;z-index:40}
 .sg-item{display:flex;flex-direction:column;gap:2px;padding:10px 14px;text-decoration:none;color:var(--ink)}

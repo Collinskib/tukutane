@@ -19,7 +19,7 @@ function page_head(string $title, string $head = '', string $bodyClass = ''): vo
 <link rel="apple-touch-icon" href="/assets/icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.bunny.net">
 <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/style.css?v=56">
+<link rel="stylesheet" href="/assets/style.css?v=57">
 <?= $head ?>
 <script defer src="/assets/alpine.min.js?v=1"></script>
 <script defer src="/assets/app.js?v=15"></script>
