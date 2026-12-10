@@ -500,6 +500,7 @@ header.site.scrolled{box-shadow:0 6px 20px rgba(0,26,23,.35)}
 .card,.panel,.form,.plan-card,.hostcard,.ev-meta .m,.stat,table.admin,.prof-head,.empty,.filterpanel,.suggest,dialog,.conv-list,.pickpop{
   --ink-soft:#4a605d;
 }
+.card :is(h1,h2,h3,h4),.panel :is(h1,h2,h3,h4),.form :is(h1,h2,h3,h4),.plan-card :is(h1,h2,h3,h4),dialog :is(h1,h2,h3,h4){color:var(--ink)}
 .card .btn-ghost,.panel .btn-ghost,.form .btn-ghost,.plan-card .btn-ghost,.hostcard .btn-ghost,dialog .btn-ghost,
 .card .btn:not(.primary):not(.active),.panel .btn:not(.primary):not(.active),.form .btn:not(.primary):not(.active),.plan-card .btn:not(.primary):not(.active),.hostcard .btn:not(.primary):not(.active),dialog .btn:not(.primary):not(.active){
   background:rgba(26,46,44,.06);border:1px solid var(--line);color:var(--ink);
