@@ -107,8 +107,9 @@ function site_header(string $active = ''): void {
   <div class="uni-col" :class="sideCollapsed && 'collapsed'">
     <header class="uni-topbar">
       <form method="get" action="/index.php" class="uni-topsearch">
+        <input type="hidden" name="scope" value="all">
         <svg class="ic" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
-        <input type="search" name="q" value="<?= e($qVal) ?>" placeholder="Search for events, people, businesses or groups…" autocomplete="off">
+        <input type="search" name="q" value="<?= e($qVal) ?>" placeholder="Search events…" autocomplete="off">
       </form>
       <div class="uni-topacts">
         <?php if ($u): ?>
