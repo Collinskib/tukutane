@@ -31,6 +31,7 @@ mkdir -p $DEPLOYPATH/cron && cp -rf cron/. $DEPLOYPATH/cron/
 rm -f $DEPLOYPATH/institution.php $DEPLOYPATH/institutions.php \
       $DEPLOYPATH/seed-institutions.php $DEPLOYPATH/migrate-institutions.php \
       $DEPLOYPATH/api/institutions.php \
+      $DEPLOYPATH/includes/landing.php $DEPLOYPATH/assets/landing.css \
       $DEPLOYPATH/migrate-cat.php $DEPLOYPATH/deploy-status.txt $DEPLOYPATH/push-status.txt
 
 # One-off DB migrations — idempotent; drop these lines (and the status file)

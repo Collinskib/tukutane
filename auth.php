@@ -40,11 +40,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-page_head($mode === 'register' ? 'Join Nipange' : 'Log in');
+page_head($mode === 'register' ? 'Join Nipange' : 'Log in', '', 'authpage');
 ?>
 <main class="auth-stage">
-  <a class="auth-brand" href="/index.php"><img src="/assets/icons/logo.png" alt=""><span>Nipange<i>.</i></span></a>
-<div class="form rv in">
+  <aside class="auth-panel">
+    <div class="auth-panel-glow" aria-hidden="true"></div>
+    <a class="auth-brand" href="/index.php"><img src="/assets/icons/logo.png" alt=""><span>Nipange<i>.</i></span></a>
+    <div class="auth-panel-copy">
+      <h2>Your city,<br><span>all in one place.</span></h2>
+      <p>Events, people nearby, local businesses and community groups across Kenya.</p>
+    </div>
+    <p class="auth-panel-foot">Discover · Connect · Experience more</p>
+    <svg class="auth-wave" viewBox="0 0 800 80" preserveAspectRatio="none" fill="currentColor" aria-hidden="true"><path d="M0,50 C160,80 320,20 480,45 C640,70 720,30 800,55 L800,80 L0,80 Z"/></svg>
+  </aside>
+
+  <section class="auth-col">
+    <a class="auth-brand auth-brand-mob" href="/index.php"><img src="/assets/icons/logo.png" alt=""><span>Nipange<i>.</i></span></a>
+    <div class="form rv in">
   <div class="tabs" style="border:0;margin:0 0 14px">
     <a href="?<?= $mode === 'login' ? '' : 'mode=login&' ?>next=<?= urlencode($next) ?>" class="<?= $mode === 'login' ? 'active' : '' ?>">Log in</a>
     <a href="?mode=register&next=<?= urlencode($next) ?>" class="<?= $mode === 'register' ? 'active' : '' ?>">Join Nipange</a>
@@ -117,7 +129,7 @@ page_head($mode === 'register' ? 'Join Nipange' : 'Log in');
     Already have an account? <a href="?mode=login&next=<?= urlencode($next) ?>">Log in</a>
     <?php endif; ?>
   </p>
-</div>
-  <p class="auth-tag">Discover. Connect. Experience more.</p>
+    </div>
+  </section>
 </main>
 <?php site_footer(); ?>

@@ -1,11 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/bootstrap.php';
 require_once __DIR__ . '/includes/layout.php';
-require_once __DIR__ . '/includes/landing.php';
-
-// marketing landing for logged-out visitors on the bare root URL —
-// public event discovery stays available at /index.php?view=discover
-if (!user() && $_GET === []) { landing_page(); exit; }
 
 // legacy deep-link (?event=N opened the old modal) → event page
 if (!empty($_GET['event'])) redirect('event.php?id=' . (int) $_GET['event']);
@@ -51,17 +46,71 @@ $events = gatherings(compact('view', 'interest', 'area', 'county') + [
 $hasMore = count($events) === 12;
 
 $partial = !empty($_GET['partial']);
+$dashboard = !$partial && $view === 'discover' && $scope === 'foryou'
+    && $query === '' && $interest === 'All interests' && !$county && !$area && !$when && !$cost && $page === 1;
+
+$planCounts = ['joined' => 0, 'saved' => 0, 'hosted' => 0];
+$eventDayMap = [];
+if ($dashboard && $me) {
+    $myPlans = gatherings(['view' => 'mine', 'per' => 60]);
+    foreach ($myPlans as $ev) {
+        if (!empty($ev['event_at'])) $eventDayMap[substr((string) $ev['event_at'], 0, 10)] = true;
+    }
+    $planCounts['joined'] = count(array_filter($myPlans, fn($ev) => !empty($ev['joined'])));
+    $planCounts['saved']  = count(gatherings(['view' => 'saved', 'per' => 60]));
+    $planCounts['hosted'] = count(gatherings(['view' => 'hosted', 'per' => 60]));
+} elseif ($dashboard) {
+    foreach ($events as $ev) {
+        if (!empty($ev['event_at'])) $eventDayMap[substr((string) $ev['event_at'], 0, 10)] = true;
+    }
+}
+
 if (!$partial):
-page_head($view === 'mine' ? 'My plans' : 'Discover events');
+page_head($view === 'mine' ? 'My plans' : 'Home');
 site_header('discover');
 ?>
-<main>
+<main<?= $dashboard ? ' class="uni-main-wide"' : '' ?>>
 <?php endif; ?>
 <?php if (!$partial): ?>
-  <div class="sechead">
+<div class="<?= $dashboard ? 'uni-dash' : 'uni-single' ?>">
+  <div class="uni-dash-main">
+  <?php if ($dashboard): ?>
+  <section class="uni-hero">
+    <div class="uni-hero-copy">
+      <h1>Your City Life<br>in One App</h1>
+      <div class="uni-hero-swoosh" aria-hidden="true"></div>
+      <p>Events · People · Business · Groups</p>
+    </div>
+    <img class="uni-hero-img" src="/assets/hero.webp" alt="People gathering in Nairobi" loading="eager">
+  </section>
+
+  <div class="uni-quick" aria-label="Quick links">
+    <a class="uni-qtile" href="#upcoming">
+      <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5"/></svg>
+      <span>Events <i>›</i></span>
+    </a>
+    <a class="uni-qtile" href="/people.php">
+      <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z"/></svg>
+      <span>People <i>›</i></span>
+    </a>
+    <a class="uni-qtile" href="/venues.php">
+      <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 21v-7.5a.75.75 0 0 1 .75-.75h3a.75.75 0 0 1 .75.75V21m-4.5 0H2.36m11.14 0H18m0 0h3.64m-1.39 0V9.349m-16.5 11.65V9.35m0 0a3.001 3.001 0 0 0 3.75-.615A2.993 2.993 0 0 0 9.75 9.75c.896 0 1.7-.393 2.25-1.016a2.993 2.993 0 0 0 2.25 1.016c.896 0 1.7-.393 2.25-1.016a3.001 3.001 0 0 0 3.75.614m-16.5 0a3.004 3.004 0 0 1-.621-4.72L4.318 3.44A1.5 1.5 0 0 1 5.378 3h13.243a1.5 1.5 0 0 1 1.06.44l1.19 1.189a3 3 0 0 1-.621 4.72m-13.5 8.65h3.75a.75.75 0 0 0 .75-.75V13.5a.75.75 0 0 0-.75-.75H6.75a.75.75 0 0 0-.75.75v3.75c0 .414.336.75.75.75Z"/></svg>
+      <span>Business <i>›</i></span>
+    </a>
+    <a class="uni-qtile" href="/groups.php">
+      <svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm6 3a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Zm-13.5 0a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z"/></svg>
+      <span>Groups <i>›</i></span>
+    </a>
+  </div>
+  <?php endif; ?>
+
+  <div class="sechead" id="upcoming">
     <h1 id="heading"><?= $view === 'mine' ? 'My plans'
-        : ['foryou' => 'Events for you', 'near' => 'Events near you', 'all' => 'All events'][$scope] ?><i class="ul"></i></h1>
-    <a class="btn-accent" href="<?= user() ? 'create.php' : 'auth.php?next=' . urlencode('create.php') ?>">+ Create event</a>
+        : ($dashboard ? 'Upcoming Events' : ['foryou' => 'Events for you', 'near' => 'Events near you', 'all' => 'All events'][$scope]) ?><i class="ul"></i></h1>
+    <div class="sechead-acts">
+      <?php if ($dashboard): ?><a class="uni-viewall" href="/index.php?scope=all">View all ›</a><?php endif; ?>
+      <a class="btn-accent" href="<?= user() ? 'create.php' : 'auth.php?next=' . urlencode('create.php') ?>">+ Create event</a>
+    </div>
   </div>
   <?php if ($view === 'discover'): ?>
   <nav class="chips scoperow" aria-label="Feed">
@@ -212,6 +261,70 @@ site_header('discover');
   </nav>
   <?php endif; ?>
 <?php if ($partial) exit; ?>
+</div>
+  </div>
+  <?php if ($dashboard): ?>
+  <aside class="uni-rail">
+    <section class="uni-rail-card">
+      <h2>
+        <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0z"/></svg>
+        My Location
+      </h2>
+      <?php
+        $railLoc = ($me && !empty($me['county'])) ? place_label($me) : ($me ? 'Set your location' : 'Explore Kenya');
+        $railHref = ($me && !empty($me['county'])) ? '/index.php?scope=near' : ($me ? '/profile.php' : '/index.php?scope=all');
+      ?>
+      <a class="uni-rail-pill" href="<?= e($railHref) ?>">
+        <span><?= e($railLoc) ?></span>
+        <i>›</i>
+      </a>
+    </section>
+
+    <section class="uni-rail-card">
+      <h2>
+        <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5"/></svg>
+        My Plans
+      </h2>
+      <?php if ($me): ?>
+      <a class="uni-rail-row" href="/plans.php?tab=joined">
+        <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+        <span><?= $planCounts['joined'] ?> <?= $planCounts['joined'] === 1 ? 'event' : 'events' ?> joined</span>
+        <i>›</i>
+      </a>
+      <a class="uni-rail-row" href="/plans.php?tab=saved">
+        <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z"/></svg>
+        <span><?= $planCounts['saved'] ?> saved <?= $planCounts['saved'] === 1 ? 'event' : 'events' ?></span>
+        <i>›</i>
+      </a>
+      <a class="uni-rail-row" href="/plans.php?tab=hosted">
+        <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+        <span><?= $planCounts['hosted'] ?> hosted <?= $planCounts['hosted'] === 1 ? 'event' : 'events' ?></span>
+        <i>›</i>
+      </a>
+      <?php else: ?>
+      <p class="uni-rail-note">Join events, meet people nearby, and save your weekend plans in one place.</p>
+      <a class="btn-accent uni-rail-cta" href="/auth.php?mode=register">Join Nipange — Free</a>
+      <?php endif; ?>
+
+      <div class="uni-week">
+        <div class="uni-week-lbl"><?= $me ? 'Your week at a glance' : 'Upcoming this week' ?></div>
+        <div class="uni-week-grid">
+          <?php $now = new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi'));
+          for ($d = 0; $d < 7; $d++):
+            $day = $now->modify("+$d days");
+            $iso = $day->format('Y-m-d');
+            $hasEv = isset($eventDayMap[$iso]); ?>
+          <div class="uni-wday<?= $d === 0 ? ' today' : '' ?>" title="<?= e($day->format('D j M')) ?>">
+            <span class="wd"><?= e($day->format('D')) ?></span>
+            <span class="wn"><?= e($day->format('j')) ?></span>
+            <span class="wdot<?= $hasEv ? ' on' : '' ?>"></span>
+          </div>
+          <?php endfor; ?>
+        </div>
+      </div>
+    </section>
+  </aside>
+  <?php endif; ?>
 </div>
 </main>
 <script>
