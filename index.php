@@ -56,7 +56,7 @@ if ($dashboard && $me) {
     foreach ($myPlans as $ev) {
         if (!empty($ev['event_at'])) $eventDayMap[substr((string) $ev['event_at'], 0, 10)] = true;
     }
-    $planCounts['joined'] = count($myPlans);
+    $planCounts['joined'] = count(array_filter($myPlans, fn($ev) => !empty($ev['joined'])));
     $planCounts['saved']  = count(gatherings(['view' => 'saved', 'per' => 60]));
     $planCounts['hosted'] = count(gatherings(['view' => 'hosted', 'per' => 60]));
 } elseif ($dashboard) {
